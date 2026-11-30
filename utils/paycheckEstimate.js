@@ -28,10 +28,55 @@ export const estimatePaycheckDeposits = (payDetails, deductions, depositRules) =
 }
 
 export const estimatePaycheckWithFica = (payDetails, deductions, taxOptions = {}) => {
+    const hasUnclassifiedTax = deductions.some((deduction) => {
+        return (
+            deduction.active !== false &&
+            deduction.category === "tax" &&
+            !deduction.tax_type
+        )
+    })
+
+    if (hasUnclassifiedTax) {
+        throw new Error("Classify manual tax deductions before estimating automatic FICA.")
+    }
     const estimate = estimatePaycheck(payDetails, deductions)
     const payrollTaxes = calculatePayrollTaxEstimate(estimate.grossPay, deductions, taxOptions)
     const fica = payrollTaxes.ficaWithholding
-    const netCents = Math.round(estimate.netPay * 100) - Math.round(fica.totalFica * 100)
+
+    const manualTaxTypes = new Set(
+        deductions
+            .filter((deduction) => {
+                return (
+                    deduction.active !== false &&
+                    deduction.category === "tax"
+                )
+            })
+            .map((deduction) => deduction.tax_type)
+    )
+
+    const automaticFicaApplied = {
+        socialSecurity: manualTaxTypes.has("social_security")
+            ? 0
+            : fica.socialSecurity,
+
+        medicare: manualTaxTypes.has("medicare")
+            ? 0
+            : fica.medicare,
+
+        additionalMedicare: manualTaxTypes.has("additional_medicare")
+            ? 0
+            : fica.additionalMedicare
+    }
+
+    automaticFicaApplied.totalFica = Math.round(
+        (
+            automaticFicaApplied.socialSecurity +
+            automaticFicaApplied.medicare +
+            automaticFicaApplied.additionalMedicare
+        ) * 100
+    ) / 100
+
+    const netCents = Math.round(estimate.netPay * 100) - Math.round(automaticFicaApplied.totalFica * 100)
 
     if (netCents < 0) {
         throw new Error("Deductions and taxes exceed gross pay")
@@ -41,6 +86,7 @@ export const estimatePaycheckWithFica = (payDetails, deductions, taxOptions = {}
         ...estimate,
         taxableWages: payrollTaxes.taxableWages,
         ficaWithholding: fica,
+        automaticFicaApplied,
         estimatedNetAfterFica: netCents / 100
     }
 }

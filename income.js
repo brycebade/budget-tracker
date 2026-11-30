@@ -836,9 +836,6 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
     try {
         deductions = await getIncomeDeductions(incomeSourceId)
         depositRules = await getIncomeDepositRules(incomeSourceId)
-
-        console.log("Estimator Deductions:", deductions)
-        console.log("Estimator Deposit Rules:", depositRules)
     } catch (error) {
         console.error("Failed to load paycheck settings:", error)
         alert("Unable to load paycheck settings.")

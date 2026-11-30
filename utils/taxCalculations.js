@@ -107,9 +107,9 @@ export const calculateFicaWithholding = (
     const totalCents = socialSecurityCents + medicareCents + additionalMedicareCents
 
     return {
-        socialSecurityCents: socialSecurityCents / 100,
+        socialSecurity: socialSecurityCents / 100,
         medicare: medicareCents / 100,
-        additionalMedicareCents: additionalMedicareCents / 100,
+        additionalMedicare: additionalMedicareCents / 100,
         totalFica: totalCents / 100
     }
 }
