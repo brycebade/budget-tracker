@@ -17,7 +17,10 @@ import { renderIncomeDepositModal } from "./incomeDepositModal.js"
 import { renderIncomeDeductionsModal } from "./incomeDeductionsModal.js"
 import { renderPaycheckEstimatorModal } from "./paycheckEstimatorModal.js"
 import { calculateGrossPay } from "./utils/paycheckCalculations.js"
-import { estimatePaycheck } from "./utils/paycheckEstimate.js"
+import {
+    estimatePaycheckDepositsWithFica,
+    estimatePaycheckWithFica
+} from "./utils/paycheckEstimate.js"
 import { calculateDepositDistribution } from "./utils/depositCalculations.js"
 
 renderLayout({
@@ -937,7 +940,9 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
             let result
 
             try {
-                result = estimatePaycheck(payDetails, deductions)
+                result = depositRules.length > 0
+                    ? estimatePaycheckDepositsWithFica(payDetails, deductions, depositRules)
+                    : estimatePaycheckWithFica(payDetails, deductions)
             } catch (error) {
                 if (error.message !== "Deductions cannot exceed gross pay") {
                     throw error
@@ -965,10 +970,7 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
                 bankDepositsContainer.textContent = "No Deposit distribution configured."
             } else {
                 try {
-                    const distribution = calculateDepositDistribution(
-                        result.netPay,
-                        depositRules
-                    )
+                    const distribution = result.depositDistribution
 
                     distribution.forEach((deposit) => {
                         const account = accounts.find((account) => {
@@ -1006,8 +1008,11 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
             additionalEarningsPayDisplay.textContent = formatCurrency(result.additionalEarningsPay)
             grossPayDisplay.textContent = formatCurrency(result.grossPay)
             summaryGrossPayDisplay.textContent = formatCurrency(result.grossPay)
-            totalDeductionsDisplay.textContent = `-${formatCurrency(result.totalDeductions)}`
-            netPayDisplay.textContent = formatCurrency(result.netPay)
+
+            const totalWithheld = Math.round((result.totalDeductions + result.automaticFicaApplied.totalFica) * 100) / 100
+
+            totalDeductionsDisplay.textContent = `-${formatCurrency(totalWithheld)}`
+            netPayDisplay.textContent = formatCurrency(result.estimatedNetAfterFica)
 
             deductionBreakdownContainer.innerHTML = ""
 
@@ -1027,6 +1032,21 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
 
                 deductionBreakdownContainer.appendChild(deductionRow)
             })
+
+            if (result.automaticFicaApplied.totalFica > 0) {
+                const ficaRow = document.createElement("div")
+                ficaRow.className = "flex justify-between text-sm gap-3"
+
+                const ficaName = document.createElement("span")
+                ficaName.className = "text-base-content/70"
+                ficaName.textContent = "Automatic FICA"
+
+                const ficaAmount = document.createElement("span")
+                ficaAmount.textContent = `-${formatCurrency(result.automaticFicaApplied.totalFica)}`
+
+                ficaRow.append(ficaName, ficaAmount)
+                deductionBreakdownContainer.appendChild(ficaRow)
+            }
         } catch (error) {
             grossPayDisplay.textContent = "Invalid earnings"
             regularPayDisplay.textContent = "—"

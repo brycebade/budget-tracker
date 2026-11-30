@@ -49,7 +49,7 @@ export const calculateDepositDistribution = (netPay, rules) => {
         allocatedCents += amountCents
 
         allocations.push({
-            accountId: rule.account_id,
+            accountId: rule.account_id ?? rule.accountId,
             amount: amountCents / 100
         })
     }
@@ -63,7 +63,7 @@ export const calculateDepositDistribution = (netPay, rules) => {
     }
 
     allocations.push({
-        accountId: remainderRule.account_id,
+        accountId: remainderRule.account_id ?? remainderRule.accountId,
         amount: (netCents - allocatedCents) / 100
     })
 

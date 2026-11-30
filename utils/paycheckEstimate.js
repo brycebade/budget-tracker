@@ -10,7 +10,7 @@ export const estimatePaycheck = (payDetails, deductions) => {
 
     return {
         ...grossResults,
-        totalDeductions: deductionResult.totalDeductions,
+        totalDeductions: deductionResult.totalDeduction,
         netPay: deductionResult.netPay,
         deductionsBreakdown: deductionResult.breakdown
     }
@@ -88,5 +88,28 @@ export const estimatePaycheckWithFica = (payDetails, deductions, taxOptions = {}
         ficaWithholding: fica,
         automaticFicaApplied,
         estimatedNetAfterFica: netCents / 100
+    }
+}
+
+export const estimatePaycheckDepositsWithFica = (
+    payDetails,
+    deductions,
+    depositRules,
+    taxOptions = {}
+) => {
+    const estimate = estimatePaycheckWithFica(
+        payDetails,
+        deductions,
+        taxOptions
+    )
+
+    const depositDistribution = calculateDepositDistribution(
+        estimate.estimatedNetAfterFica,
+        depositRules
+    )
+
+    return {
+        ...estimate,
+        depositDistribution
     }
 }
