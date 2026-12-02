@@ -46,7 +46,7 @@ test("W-4 credits and extra withholding", () => {
     const result = calculateFederalWithholdingPerPaycheck(
         1674.46,
         paycheckDate,
-        { 
+        {
             step3Credits: 520,
             additionalWithholding: 15
         }
