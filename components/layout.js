@@ -101,6 +101,18 @@ export const renderLayout = ({
                 </li>
                 <li>
                     <a
+                        href="./income.html"
+                        class="${
+                            activePage === "income" 
+                                ? "bg-base-100 font-semibold"
+                                : ""
+                        }"
+                    >
+                        Income
+                    </a>
+                </li>
+                <li>
+                    <a
                         href="./transactions.html"
                         class="${
                             activePage === "transactions" 
