@@ -1,4 +1,6 @@
 import { calculateDeductionAmount } from "./deductionCalculations.js"
+import { federal2026 } from "./taxTables/federal2026.js"
+import { getFederalTaxTableForPaycheck } from "./taxTables/index.js"
 
 export const calculateTaxableWages = (grossPay, deductions) => {
     const gross = Number(grossPay)
@@ -130,5 +132,155 @@ export const calculatePayrollTaxEstimate = (grossPay, deductions, options = {}) 
     return {
         taxableWages: taxableWages,
         ficaWithholding: ficaWithholding
+    }
+}
+
+export const calculateAdjustedAnnualFederalWages = (
+    federalTaxableWages,
+    paycheckDate,
+    {
+        payPeriodsPerYear = 26,
+        filingStatus = "single_or_married_separately",
+        step2Checked = false,
+        otherIncome = 0,
+        additionalDeductions = 0
+    } = {}
+) => {
+    const wages = Number(federalTaxableWages)
+    const periods = Number(payPeriodsPerYear)
+    const other = Number(otherIncome)
+    const deductions = Number(additionalDeductions)
+
+    if (
+        !Number.isFinite(wages) || wages < 0 ||
+        !Number.isInteger(periods) || periods <= 0 ||
+        !Number.isFinite(other) || other < 0 ||
+        !Number.isFinite(deductions) || deductions < 0
+    ) {
+        throw new Error("Invalid federal withholding input")
+    }
+
+    const validStatuses = [
+        "single_or_married_separately",
+        "married_filing_jointly",
+        "head_of_household"
+    ]
+
+    if (!validStatuses.includes(filingStatus)) {
+        throw new Error("Invalid w-4 filing status")
+    }
+
+    const taxTable = getFederalTaxTableForPaycheck(paycheckDate)
+
+    const worksheetAdjustment = step2Checked ? 0 : taxTable.w4Adjustments[filingStatus]
+
+    const adjustedWages = wages * periods + other - deductions - worksheetAdjustment
+
+    return Math.round(Math.max(0, adjustedWages) * 100) / 100
+}
+
+export const calculate2026SingleFederalAnnualWithholding = (adjustedAnnualWages) => {
+    const wages = Number(adjustedAnnualWages)
+
+    if (!Number.isFinite(wages) || wages < 0) {
+        throw new Error("Invalid adjusted annual wages")
+    }
+
+    const brackets = federal2026.standard.single_or_married_separately
+
+    let selectedBracket = brackets[0]
+
+    for (const bracket of brackets) {
+        if (wages >= bracket.minimum) {
+            selectedBracket = bracket
+        } else {
+            break
+        }
+    }
+
+    const annualWithholding = selectedBracket.base + (wages - selectedBracket.minimum) * selectedBracket.rate
+
+    return Math.round(annualWithholding * 100) / 100
+}
+
+export const calculateFederalAnnualWithholding = (
+    adjustedAnnualWages,
+    paycheckDate,
+    {
+        filingStatus = "single_or_married_separately",
+        step2Checked = false
+    } = {}
+) => {
+    const wages = Number(adjustedAnnualWages)
+
+    if (
+        adjustedAnnualWages == null ||
+        !Number.isFinite(wages) ||
+        wages < 0
+    ) {
+        throw new Error("Invalid adjusted annual wages")
+    }
+
+    const taxTable = getFederalTaxTableForPaycheck(paycheckDate)
+
+    const scheduleGroup = step2Checked ? taxTable.step2 : taxTable.standard
+
+    const brackets = scheduleGroup?.[filingStatus]
+
+    if (!Array.isArray(brackets) || brackets.length === 0) {
+        throw new Error(`Federal withholding schedule unavailable for ${taxTable.year}: ${filingStatus}`)
+    }
+
+    let selectedBracket = null
+
+    for (const bracket of brackets) {
+        if (wages >= bracket.minimum) {
+            selectedBracket = bracket
+        } else {
+            break
+        }
+    }
+
+    if (!selectedBracket) {
+        throw new Error("No matching federal tax bracket")
+    }
+
+    const annualWithholding = selectedBracket.base + (wages - selectedBracket.minimum) * selectedBracket.rate
+
+    return Math.round(annualWithholding * 100) / 100
+}
+
+export const calculateFederalWithholdingPerPaycheck = (federalTaxableWages, paycheckDate, options = {}) => {
+    const {
+        payPeriodsPerYear = 26,
+        step3Credits = 0,
+        additionalWithholding = 0
+    } = options
+
+    if (
+        !Number.isInteger(payPeriodsPerYear) ||
+        payPeriodsPerYear <= 0 ||
+        !Number.isFinite(step3Credits) ||
+        step3Credits < 0 ||
+        !Number.isFinite(additionalWithholding) ||
+        additionalWithholding < 0
+    ) {
+        throw new Error("Invalid W-4 withholding options")
+    }
+
+    const adjustedAnnualWages = calculateAdjustedAnnualFederalWages(federalTaxableWages, paycheckDate, options)
+    const annualWithholding = calculateFederalAnnualWithholding(adjustedAnnualWages, paycheckDate, options)
+    const tentativePerPaycheck = annualWithholding / payPeriodsPerYear
+    const creditsPerPaycheck = step3Credits / payPeriodsPerYear
+    const withholdingBeforeExtra = Math.max(0, tentativePerPaycheck - creditsPerPaycheck)
+    const finalWithholding = withholdingBeforeExtra + additionalWithholding
+
+    return {
+        adjustedAnnualWages,
+        annualWithholding,
+        tentativePerPaycheck: Math.round(tentativePerPaycheck * 100) / 100,
+        creditsPerPaycheck: Math.round(creditsPerPaycheck * 100) / 100,
+        additionalWithholding,
+        federalWithholding: Math.round(finalWithholding * 100) / 100
     }
 }
