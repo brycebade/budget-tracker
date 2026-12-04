@@ -8,7 +8,9 @@ import {
     getIncomeDepositRules,
     updateIncomeDepositRules,
     getIncomeDeductions,
-    updateIncomeDeductions
+    updateIncomeDeductions,
+    getIncomeFederalWithholdingSettings,
+    saveIncomeFederalWithholdingSettings
 } from "./api/incomeSourcesApi.js"
 import { renderIncomeSourceModal } from "./incomeSourceModal.js"
 import { getAccounts } from "./api/accountsApi.js"
@@ -22,6 +24,7 @@ import {
     estimatePaycheckWithFica
 } from "./utils/paycheckEstimate.js"
 import { calculateDepositDistribution } from "./utils/depositCalculations.js"
+import { renderIncomeFederalWithholdingModal } from "./incomeFederalWithholdingModal.js"
 
 renderLayout({
     title: "Income",
@@ -121,6 +124,13 @@ const renderIncomeSources = () => {
                                         data-income-id="${incomeSource.id}"
                                     >
                                         Configure Deductions
+                                    </button>
+
+                                    <button
+                                        class="btn btn-sm btn-outline configureFederalWithholdingButton"
+                                        data-income-id="${incomeSource.id}"
+                                    >
+                                        Configure Federal Withholding
                                     </button>
 
                                     ${incomeSource.pay_type === "hourly" ? `
@@ -1151,6 +1161,65 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
     })
 
     modal.showModal()
+})
+
+incomeSourcesContainer.addEventListener("click", async (event) => {
+    const button = event.target.closest(
+        ".configureFederalWithholdingButton"
+    )
+
+    if (!button) {
+        return
+    }
+
+    const incomeSourceId = button.dataset.incomeId
+
+    try {
+        const settings = await getIncomeFederalWithholdingSettings(incomeSourceId)
+        const modal = renderIncomeFederalWithholdingModal(settings)
+        const closeButton = document.getElementById("closeFederalWithholdingButton")
+
+        closeButton.addEventListener("click", () => {
+            modal.close()
+        })
+
+        const form = modal.querySelector("#federalWithholdingForm")
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault()
+
+            const updatedSettings = {
+                filingStatus: modal.querySelector("#federalFilingStatus").value,
+                step2Checked: modal.querySelector("#federalStep2Checked").checked,
+                step3Credits: Number(modal.querySelector("#federalStep3Credits").value),
+                step4aOtherIncome: Number(modal.querySelector("#federalStep4aOtherIncome").value),
+                step4bDeductions: Number(modal.querySelector("#federalStep4bDeductions").value),
+                step4cExtraWithholding: Number(modal.querySelector("#federalStep4cExtraWithholding").value),
+                exemptFromWithholding: modal.querySelector("#federalExempt").checked
+            }
+
+            const saveButton = modal.querySelector("#saveFederalWithholdingButton")
+
+            saveButton.disabled = true
+            saveButton.textContent = "Saving..."
+
+            try {
+                await saveIncomeFederalWithholdingSettings(incomeSourceId, updatedSettings)
+
+                modal.close()
+            } catch (error) {
+                console.error("Failed to save federal withholding:", error)
+                alert("Unable to save federal withholding settings.")
+            } finally {
+                saveButton.disabled = false
+                saveButton.textContent = "Save Changes"
+            }
+        })
+
+        modal.showModal()
+    } catch (error) {
+        console.error("Could not load federal withholding settings:", error)
+    }
 })
 
 actionButton.addEventListener("click", () => {

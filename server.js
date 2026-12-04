@@ -1601,6 +1601,203 @@ app.get("/api/income-sources", async (request, response) => {
         })
     }
 })
+
+app.get("/api/income-sources/:id/federal_withholding", async (request, response) => {
+    const { id } = request.params
+
+    try {
+        const result = await pool.query(
+            `
+                SELECT
+                    settings.income_source_id,
+                    settings.filing_status,
+                    settings.step2_checked,
+                    settings.step3_credits,
+                    settings.step4a_other_income,
+                    settings.step4b_deductions,
+                    settings.step4c_extra_withholding,
+                    settings.exempt_from_withholding,
+                    settings.updated_at
+                FROM income_sources AS sources
+                LEFT JOIN income_federal_withholding_settings AS settings
+                    ON settings.income_source_id = sources.id
+                WHERE sources.id = $1
+                    AND sources.user_id = $2
+            `,
+            [id, TEMP_USER_ID]
+        )
+
+        if (result.rows.length === 0) {
+            return response.status(404).json({
+                message: "Income source not found"
+            })
+        }
+
+        const settings = result.rows[0]
+
+        response.json(
+            settings.income_source_id ? settings : null
+        )
+    } catch (error) {
+        console.error("Failed to load federal withholding settings:", error)
+
+        response.status(500).json({
+            message: "Failed to load federal withholding settings"
+        })
+    }
+})
+
+app.get("/api/income-sources/:id/federal-withholding", async (request, response) => {
+    const { id } = request.params
+
+    try {
+        const result = await pool.query(
+            `
+                SELECT
+                    settings.income_source_id,
+                    settings.filing_status,
+                    settings.step2_checked,
+                    settings.step3_credits,
+                    settings.step4a_other_income,
+                    settings.step4b_deductions,
+                    settings.step4c_extra_withholding,
+                    settings.exempt_from_withholding,
+                    settings.updated_at
+                FROM income_sources AS sources
+                LEFT JOIN income_federal_withholding_settings AS settings
+                    ON settings.income_source_id = sources.id
+                WHERE sources.id = $1
+                    AND sources.user_id = $2
+            `,
+            [id, TEMP_USER_ID]
+        )
+
+        if (result.rows.length === 0) {
+            return response.status(404).json({
+                message: "Income source not found"
+            })
+        }
+
+        const settings = result.rows[0]
+
+        response.json(
+            settings.income_source_id ? settings : null
+        )
+    } catch (error) {
+        console.error("Failed to load federal withholding settings:", error)
+
+        response.status(500).json({
+            message: "Failed to load federal withholding settings"
+        })
+    }
+})
+
+app.put("/api/income-sources/:id/federal-withholding", async (request, response) => {
+    const { id } = request.params
+
+    const {
+        filingStatus,
+        step2Checked,
+        step3Credits,
+        step4aOtherIncome,
+        step4bDeductions,
+        step4cExtraWithholding,
+        exemptFromWithholding
+    } = request.body ?? {}
+
+    const validStatuses = [
+        "single_or_married_separately",
+        "married_filing_jointly",
+        "head_of_household"
+    ]
+
+    const amounts = [
+        step3Credits,
+        step4aOtherIncome,
+        step4bDeductions,
+        step4cExtraWithholding
+    ]
+
+    const validAmounts = amounts.every((amount) => {
+        return (
+            typeof amount === "number" &&
+            Number.isFinite(amount) &&
+            amount >= 0
+        )
+    })
+
+    if (
+        !validStatuses.includes(filingStatus) ||
+        typeof step2Checked !== "boolean" ||
+        typeof exemptFromWithholding !== "boolean" ||
+        !validAmounts
+    ) {
+        return response.status(400).json({
+            message: "Invalid federal withholding settings"
+        })
+    }
+
+    try {
+        const result = await pool.query(
+            `
+                INSERT INTO income_federal_withholding_settings (
+                    income_source_id,
+                    filing_status,
+                    step2_checked,
+                    step3_credits,
+                    step4a_other_income,
+                    step4b_deductions,
+                    step4c_extra_withholding,
+                    exempt_from_withholding
+                )
+                SELECT
+                    sources.id, $3, $4, $5, $6, $7, $8, $9
+                FROM income_sources AS sources
+                WHERE sources.id = $1
+                    AND sources.user_id = $2
+
+                ON CONFLICT (income_source_id)
+                DO UPDATE SET
+                    filing_status = EXCLUDED.filing_status,
+                    step2_checked = EXCLUDED.step2_checked,
+                    step3_credits = EXCLUDED.step3_credits,
+                    step4a_other_income = EXCLUDED.step4a_other_income,
+                    step4b_deductions = EXCLUDED.step4b_deductions,
+                    step4c_extra_withholding = EXCLUDED.step4c_extra_withholding,
+                    exempt_from_withholding = EXCLUDED.exempt_from_withholding,
+                    updated_at = NOW()
+                
+                RETURNING *
+            `,
+            [
+                id,
+                TEMP_USER_ID,
+                filingStatus,
+                step2Checked,
+                step3Credits,
+                step4aOtherIncome,
+                step4bDeductions,
+                step4cExtraWithholding,
+                exemptFromWithholding
+            ]
+        )
+
+        if (result.rows.length === 0) {
+            return response.status(404).json({
+                message: "Income source not found"
+            })
+        }
+
+        response.json(result.rows[0])
+    } catch (error) {
+        console.error("Failed to save federal withholding settings:", error)
+
+        response.status(500).json({
+            message: "Failed to save federal withholding settings"
+        })
+    }
+})
+
 app.get("/api/income-sources/:id/deposit-rules", async (request, response) => {
     const { id } = request.params
 

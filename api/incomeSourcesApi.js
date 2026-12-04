@@ -136,3 +136,37 @@ export const updateIncomeDeductions = async (incomeSourceId, deductions) => {
 
     return response.json()
 }
+
+export const getIncomeFederalWithholdingSettings = async (incomeSourceId) => {
+    const response = await fetch(
+        `${INCOME_SOURCES_URL}/${incomeSourceId}/federal-withholding`
+    )
+
+    if (!response.ok) {
+        throw new Error("Failed to load federal withholding settings")
+    }
+
+    return response.json()
+}
+
+export const saveIncomeFederalWithholdingSettings = async (
+    incomeSourceId,
+    settings
+) => {
+    const response = await fetch(
+        `${INCOME_SOURCES_URL}/${incomeSourceId}/federal-withholding`,
+        {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(settings)
+        }
+    )
+
+    if (!response.ok) {
+        throw new Error("Failed to save federal withholding settings")
+    }
+
+    return response.json()
+}
