@@ -25,6 +25,7 @@ import {
 } from "./utils/paycheckEstimate.js"
 import { calculateDepositDistribution } from "./utils/depositCalculations.js"
 import { renderIncomeFederalWithholdingModal } from "./incomeFederalWithholdingModal.js"
+import { calculateFederalWithholdingPerPaycheck } from "./utils/taxCalculations.js"
 
 renderLayout({
     title: "Income",
@@ -845,10 +846,14 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
 
     let deductions = []
     let depositRules = []
+    let federalWithholdingSettings = null
 
     try {
         deductions = await getIncomeDeductions(incomeSourceId)
         depositRules = await getIncomeDepositRules(incomeSourceId)
+        federalWithholdingSettings = await getIncomeFederalWithholdingSettings(incomeSourceId)
+
+        console.log("Estimator federal withholding settings:", federalWithholdingSettings)
     } catch (error) {
         console.error("Failed to load paycheck settings:", error)
         alert("Unable to load paycheck settings.")
@@ -856,6 +861,19 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
     }
 
     const modal = renderPaycheckEstimatorModal(incomeSource)
+
+    const paycheckDateInput = modal.querySelector("#estimatorPaycheckDate")
+    const nextPayday = getNextPayday(incomeSource)
+
+    if (nextPayday) {
+        const year = nextPayday.getFullYear()
+        const month = String(nextPayday.getMonth() + 1).padStart(2, "0")
+        const day = String(nextPayday.getDate()).padStart(2, "0")
+
+        paycheckDateInput.value = `${year}-${month}-${day}`
+    }
+
+    console.log("Estimator paycheck date:", paycheckDateInput.value)
 
     const regularHoursInput = document.getElementById("estimatorRegularHours")
     const overtimeHoursInput = document.getElementById("estimatorOvertimeHours")
@@ -950,9 +968,7 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
             let result
 
             try {
-                result = depositRules.length > 0
-                    ? estimatePaycheckDepositsWithFica(payDetails, deductions, depositRules)
-                    : estimatePaycheckWithFica(payDetails, deductions)
+                result = estimatePaycheckWithFica(payDetails, deductions)
             } catch (error) {
                 if (error.message !== "Deductions cannot exceed gross pay") {
                     throw error
@@ -974,13 +990,94 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
                 return
             }
 
+            let federalWithholding = 0
+            let federalCalculationError = null
+
+            const hasManualFederalTax = deductions.some((deduction) => {
+                return deduction.active !== false &&
+                    deduction.category === "tax" &&
+                    deduction.tax_type === "federal_income"
+            })
+
+            if (federalWithholdingSettings && paycheckDateInput.value && !hasManualFederalTax) {
+                try {
+                    const federalTaxableWages = result.taxableWages.federalTaxableWages
+
+                    const payPeriodsByFrequency = {
+                        weekly: 52,
+                        biweekly: 26,
+                        semimonthly: 24,
+                        monthly: 12
+                    }
+
+                    const payPeriodsPerYear = payPeriodsByFrequency[incomeSource.frequency]
+
+                    if (!payPeriodsPerYear) {
+                        throw new Error("Unsupported pay frequency")
+                    }
+
+                    const federalOptions = {
+                        payPeriodsPerYear,
+                        filingStatus: federalWithholdingSettings.filing_status,
+                        step2Checked: federalWithholdingSettings.step2_checked,
+                        step3Credits: Number(federalWithholdingSettings.step3_credits),
+                        otherIncome: Number(federalWithholdingSettings.step4a_other_income),
+                        additionalDeductions: Number(federalWithholdingSettings.step4b_deductions),
+                        additionalWithholding: Number(federalWithholdingSettings.step4c_extra_withholding)
+                    }
+
+                    const federalEstimate =
+                        federalWithholdingSettings.exempt_from_withholding
+                            ? { federalWithholding: 0 }
+                            : calculateFederalWithholdingPerPaycheck(
+                                federalTaxableWages,
+                                paycheckDateInput.value,
+                                federalOptions
+                            )
+
+                    federalWithholding = federalEstimate.federalWithholding
+
+                    console.log("Federal withholding calculation:", {
+                        paycheckDate: paycheckDateInput.value,
+                        federalTaxableWages,
+                        federalWithholding: federalEstimate.federalWithholding,
+                        federalEstimate
+                    })
+                } catch (error) {
+                    federalCalculationError = error
+                    console.warn("Federal withholding estimate unavailable:", error.message)
+                }
+            }
+
+            if (federalCalculationError) {
+                totalDeductionsDisplay.textContent = "Unavailable"
+                netPayDisplay.textContent = "Federal tax estimate unavailable"
+                deductionBreakdownContainer.textContent = ""
+                bankDepositsContainer.textContent = "Cannot calculate deposits without federal withholding."
+
+                return
+            }
+
+            const netAfterFederalCents =
+                Math.round(result.estimatedNetAfterFica * 100) -
+                Math.round(federalWithholding * 100)
+
+            if (netAfterFederalCents < 0) {
+                throw new Error("Federal withholding exceeds remaining paycheck")
+            }
+
+            const estimatedNetAfterFederal = netAfterFederalCents / 100
+
             bankDepositsContainer.innerHTML = ""
 
             if (depositRules.length === 0) {
                 bankDepositsContainer.textContent = "No Deposit distribution configured."
             } else {
                 try {
-                    const distribution = result.depositDistribution
+                    const distribution = calculateDepositDistribution(
+                        estimatedNetAfterFederal,
+                        depositRules
+                    )
 
                     distribution.forEach((deposit) => {
                         const account = accounts.find((account) => {
@@ -1019,10 +1116,14 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
             grossPayDisplay.textContent = formatCurrency(result.grossPay)
             summaryGrossPayDisplay.textContent = formatCurrency(result.grossPay)
 
-            const totalWithheld = Math.round((result.totalDeductions + result.automaticFicaApplied.totalFica) * 100) / 100
+            const totalWithheld = Math.round((
+                result.totalDeductions +
+                result.automaticFicaApplied.totalFica +
+                federalWithholding
+            ) * 100) / 100
 
             totalDeductionsDisplay.textContent = `-${formatCurrency(totalWithheld)}`
-            netPayDisplay.textContent = formatCurrency(result.estimatedNetAfterFica)
+            netPayDisplay.textContent = formatCurrency(estimatedNetAfterFederal)
 
             deductionBreakdownContainer.innerHTML = ""
 
@@ -1056,6 +1157,21 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
 
                 ficaRow.append(ficaName, ficaAmount)
                 deductionBreakdownContainer.appendChild(ficaRow)
+            }
+
+            if (federalWithholding > 0) {
+                const federalRow = document.createElement("div")
+                federalRow.className = "flex justify-between text-sm gap-3"
+
+                const federalName = document.createElement("span")
+                federalName.className = "text-base-content/70"
+                federalName.textContent = "Federal Income Tax"
+
+                const federalAmount = document.createElement("span")
+                federalAmount.textContent = `-${formatCurrency(federalWithholding)}`
+
+                federalRow.append(federalName, federalAmount)
+                deductionBreakdownContainer.appendChild(federalRow)
             }
         } catch (error) {
             grossPayDisplay.textContent = "Invalid earnings"
@@ -1146,6 +1262,7 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
         addEarningRow()
     })
 
+    paycheckDateInput.addEventListener("change", updatePaycheckEstimate)
     regularHoursInput.addEventListener("input", updatePaycheckEstimate)
     overtimeHoursInput.addEventListener("input", updatePaycheckEstimate)
     regularDifferentialHoursInput.addEventListener("input", updatePaycheckEstimate)

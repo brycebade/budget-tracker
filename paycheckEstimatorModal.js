@@ -17,6 +17,24 @@ export const renderPaycheckEstimatorModal = (incomeSource) => {
                     class="text-sm text-base-content/70 mb-4"
                 ></p>
 
+                <div class="mb-4">
+                    <label class="label" for="estimatorPaycheckDate">
+                        Paycheck Date
+                    </label>
+
+                    <input
+                        type="date"
+                        id="estimatorPaycheckDate"
+                        class="input input-bordered w-full"
+                        required
+                    />
+
+                    <p class="text-xs text-base-content/60 mt-1">
+                        Defaults to your next scheduled payday.
+                        Change this date to estimate a different paycheck.
+                    </p>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="label">Hourly Rate ($)</label>
@@ -148,7 +166,7 @@ export const renderPaycheckEstimatorModal = (incomeSource) => {
                             Estimated Gross Pay
                         </p>
 
-                        <p id="estimatorGrossPay" class="text-2xl font-bold"
+                        <p id="estimatorGrossPay" class="text-2xl font-bold">
                             $0.00
                         </p>
                     </div>
@@ -169,7 +187,7 @@ export const renderPaycheckEstimatorModal = (incomeSource) => {
 
                     <div
                         id="estimatorDeductionBreakdown"
-                        class="space-y-2 pl-3 border-1-2 border-base-300
+                        class="space-y-2 pl-3 border-l-2 border-base-300"
                     ></div>
 
                     <div class="border-t border-base-300 pt-3">
