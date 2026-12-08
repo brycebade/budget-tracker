@@ -999,6 +999,18 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
                     deduction.tax_type === "federal_income"
             })
 
+            if (!hasManualFederalTax && !federalWithholdingSettings) {
+                federalCalculationError = new Error(
+                    "Configure federal w-4 withholding to estimate net pay."
+                )
+            }
+
+            if (!hasManualFederalTax && !paycheckDateInput.value) {
+                federalCalculationError = new Error(
+                    "Select a paycheck date to estimate federal withholding."
+                )
+            }
+
             if (federalWithholdingSettings && paycheckDateInput.value && !hasManualFederalTax) {
                 try {
                     const federalTaxableWages = result.taxableWages.federalTaxableWages
@@ -1051,9 +1063,9 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
 
             if (federalCalculationError) {
                 totalDeductionsDisplay.textContent = "Unavailable"
-                netPayDisplay.textContent = "Federal tax estimate unavailable"
+                netPayDisplay.textContent = federalCalculationError.message
                 deductionBreakdownContainer.textContent = ""
-                bankDepositsContainer.textContent = "Cannot calculate deposits without federal withholding."
+                bankDepositsContainer.textContent = "Cannot calculate deposits until federal withholding is configured."
 
                 return
             }
