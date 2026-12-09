@@ -1798,6 +1798,150 @@ app.put("/api/income-sources/:id/federal-withholding", async (request, response)
     }
 })
 
+app.get("/api/income-sources/:id/missouri-withholding", async (request, response) => {
+    const { id } = request.params
+
+    try {
+        const result = await pool.query(
+            `
+                SELECT
+                    settings.income_source_id,
+                    settings.filing_status,
+                    settings.additional_withholding,
+                    settings.reduced_withholding,
+                    settings.exempt_from_withholding,
+                    settings.updated_at
+                FROM income_sources AS sources
+                LEFT JOIN income_missouri_withholding_settings AS settings
+                    ON settings.income_source_id = sources.id
+                WHERE sources.id = $1
+                    AND sources.user_id = $2
+            `,
+            [id, TEMP_USER_ID]
+        )
+
+        if (result.rows.length === 0) {
+            return response.status(404).json({
+                message: "Income source not found"
+            })
+        }
+
+        const settings = result.rows[0]
+
+        response.json(
+            settings.income_source_id ? settings : null
+        )
+    } catch (error) {
+        console.error("Failed to load Missouri withholding settings:", error)
+
+        response.status(500).json({
+            message: "Failed to load Missouri withholding settings"
+        })
+    }
+})
+
+app.put("/api/income-sources/:id/missouri-withholding", async (request, response) => {
+    const { id } = request.params
+
+    const {
+        filingStatus,
+        additionalWithholding,
+        reducedWithholding,
+        exemptFromWithholding
+    } = request.body ?? {}
+
+    const validStatuses = [
+        "single",
+        "married_spouse_works",
+        "married_filing_separately",
+        "married_spouse_does_not_work",
+        "head_of_household"
+    ]
+
+    const isValidAmount = (amount) => {
+        return (
+            typeof amount === "number" &&
+            Number.isFinite(amount) &&
+            amount >= 0 &&
+            amount <= 9999999999.99
+        )
+    }
+
+    if (
+        !validStatuses.includes(filingStatus) ||
+        !isValidAmount(additionalWithholding) ||
+        (
+            reducedWithholding !== null &&
+            !isValidAmount(reducedWithholding)
+        ) ||
+        typeof exemptFromWithholding !== "boolean"
+    ) {
+        return response.status(400).json({
+            message: "Invalid Missouri withholding settings"
+        })
+    }
+
+    if (
+        additionalWithholding > 0 &&
+        reducedWithholding !== null
+    ) {
+        return response.status(400).json({
+            message: "Cannot combine additional and reduced Missouri withholding"
+        })
+    }
+
+    try {
+        const result = await pool.query(
+            `
+                INSERT INTO income_missouri_withholding_settings (
+                    income_source_id,
+                    filing_status,
+                    additional_withholding,
+                    reduced_withholding,
+                    exempt_from_withholding
+                )
+                SELECT
+                    sources.id, $3, $4, $5, $6
+                FROM income_sources AS sources
+                WHERE sources.id = $1
+                    AND sources.user_id = $2
+
+                ON CONFLICT (income_source_id)
+                DO UPDATE SET
+                    filing_status = EXCLUDED.filing_status,
+                    additional_withholding = EXCLUDED.additional_withholding,
+                    reduced_withholding = EXCLUDED.reduced_withholding,
+                    exempt_from_withholding = EXCLUDED.exempt_from_withholding,
+                    updated_at = NOW()
+
+                RETURNING *
+            `,
+            [
+                id,
+                TEMP_USER_ID,
+                filingStatus,
+                additionalWithholding,
+                reducedWithholding,
+                exemptFromWithholding
+            ]
+        )
+
+        if (result.rows.length === 0) {
+            return response.status(404).json({
+                message: "Income source not found"
+            })
+        }
+
+        response.json(result.rows[0])
+    } catch (error) {
+        console.error("Failed to save Missouri withholding settings:", error)
+
+        response.status(500).json({
+            message: "Failed to save Missouri withholding settings"
+        })
+    }
+})
+
 app.get("/api/income-sources/:id/deposit-rules", async (request, response) => {
     const { id } = request.params
 
