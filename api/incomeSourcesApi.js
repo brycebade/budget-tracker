@@ -170,3 +170,34 @@ export const saveIncomeFederalWithholdingSettings = async (
 
     return response.json()
 }
+
+export const getIncomeMissouriWithholdingSettings = async (incomeSourceId) => {
+    const response = await fetch(
+        `${INCOME_SOURCES_URL}/${incomeSourceId}/missouri-withholding`
+    )
+
+    if (!response.ok) {
+        throw new Error("Failed to load Missouri withholding settings")
+    }
+
+    return response.json()
+}
+
+export const saveIncomeMissouriWithholdingSettings = async (incomeSourceId, settings) => {
+    const response = await fetch(
+        `${INCOME_SOURCES_URL}/${incomeSourceId}/missouri-withholding`,
+        {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(settings)
+        }
+    )
+
+    if (!response.ok) {
+        throw new Error("Failed to save Missouri withholding settings")
+    }
+
+    return response.json()
+}

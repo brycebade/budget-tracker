@@ -10,7 +10,9 @@ import {
     getIncomeDeductions,
     updateIncomeDeductions,
     getIncomeFederalWithholdingSettings,
-    saveIncomeFederalWithholdingSettings
+    saveIncomeFederalWithholdingSettings,
+    getIncomeMissouriWithholdingSettings,
+    saveIncomeMissouriWithholdingSettings
 } from "./api/incomeSourcesApi.js"
 import { renderIncomeSourceModal } from "./incomeSourceModal.js"
 import { getAccounts } from "./api/accountsApi.js"
@@ -26,6 +28,7 @@ import {
 import { calculateDepositDistribution } from "./utils/depositCalculations.js"
 import { renderIncomeFederalWithholdingModal } from "./incomeFederalWithholdingModal.js"
 import { calculateFederalWithholdingPerPaycheck } from "./utils/taxCalculations.js"
+import { renderIncomeMissouriWithholdingModal } from "./incomeMissouriWithholdingModal.js"
 
 renderLayout({
     title: "Income",
@@ -132,6 +135,13 @@ const renderIncomeSources = () => {
                                         data-income-id="${incomeSource.id}"
                                     >
                                         Configure Federal Withholding
+                                    </button>
+
+                                    <button
+                                        class="btn btn-sm btn-outline configureMissouriWithholdingButton"
+                                        data-income-id="${incomeSource.id}"
+                                    >
+                                        Configure Missouri Withholding
                                     </button>
 
                                     ${incomeSource.pay_type === "hourly" ? `
@@ -1348,6 +1358,72 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
         modal.showModal()
     } catch (error) {
         console.error("Could not load federal withholding settings:", error)
+    }
+})
+
+incomeSourcesContainer.addEventListener("click", async (event) => {
+    const button = event.target.closest(
+        ".configureMissouriWithholdingButton"
+    )
+
+    if (!button) {
+        return
+    }
+
+    const incomeSourceId = button.dataset.incomeId
+
+    try {
+        const settings = await getIncomeMissouriWithholdingSettings(incomeSourceId)
+        const modal = renderIncomeMissouriWithholdingModal(settings)
+        const closeButton = modal.querySelector("#closeMissouriWithholdingButton")
+
+        closeButton.addEventListener("click", () => {
+            modal.close()
+        })
+
+        const form = modal.querySelector("#missouriWithholdingForm")
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault()
+
+            const reducedWithholdingValue = modal.querySelector("#missouriReducedWithholding").value
+            const updatedSettings = {
+                filingStatus: modal.querySelector("#missouriFilingStatus").value,
+                additionalWithholding: Number(modal.querySelector("#missouriAdditionalWithholding").value),
+                reducedWithholding: reducedWithholdingValue === "" ? null : Number(reducedWithholdingValue),
+                exemptFromWithholding: modal.querySelector("#missouriExempt").checked
+            }
+
+            if (
+                updatedSettings.additionalWithholding > 0 &&
+                updatedSettings.reducedWithholding !== null
+            ) {
+                alert("Cannot combine additional and reduced Missouri withholding.")
+
+                return
+            }
+
+            const saveButton = modal.querySelector("#saveMissouriWithholdingButton")
+            saveButton.disabled = true
+            saveButton.textContent = "Saving..."
+
+            try {
+                await saveIncomeMissouriWithholdingSettings(incomeSourceId, updatedSettings)
+
+                modal.close()
+            } catch (error) {
+                console.error("Failed to save Missouri withholding:", error)
+
+                alert("Unable to save Missouri withholding settings.")
+            } finally {
+                saveButton.disabled = false
+                saveButton.textContent = "Save Changes"
+            }
+        })
+
+        modal.showModal()
+    } catch (error) {
+        console.error("Could not load Missouri withholding settings:", error)
     }
 })
 
