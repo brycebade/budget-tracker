@@ -29,6 +29,7 @@ import { calculateDepositDistribution } from "./utils/depositCalculations.js"
 import { renderIncomeFederalWithholdingModal } from "./incomeFederalWithholdingModal.js"
 import { calculateFederalWithholdingPerPaycheck } from "./utils/taxCalculations.js"
 import { renderIncomeMissouriWithholdingModal } from "./incomeMissouriWithholdingModal.js"
+import { calculateMissouriWithholdingPerPaycheck } from "./utils/missouriWithholding.js"
 
 renderLayout({
     title: "Income",
@@ -857,13 +858,16 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
     let deductions = []
     let depositRules = []
     let federalWithholdingSettings = null
+    let missouriWithholdingSettings = null
 
     try {
         deductions = await getIncomeDeductions(incomeSourceId)
         depositRules = await getIncomeDepositRules(incomeSourceId)
         federalWithholdingSettings = await getIncomeFederalWithholdingSettings(incomeSourceId)
+        missouriWithholdingSettings = await getIncomeMissouriWithholdingSettings(incomeSourceId)
 
         console.log("Estimator federal withholding settings:", federalWithholdingSettings)
+        console.log("Estimator Missouri withholding settings:", missouriWithholdingSettings)
     } catch (error) {
         console.error("Failed to load paycheck settings:", error)
         alert("Unable to load paycheck settings.")
@@ -1090,6 +1094,88 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
 
             const estimatedNetAfterFederal = netAfterFederalCents / 100
 
+            let missouriWithholding = 0
+            let missouriCalculationError = null
+
+            const hasManualMissouriTax = deductions.some((deduction) => {
+                return deduction.active !== false &&
+                    deduction.category === "tax" &&
+                    deduction.tax_type === "state_income"
+            })
+
+            if (!hasManualMissouriTax && !missouriWithholdingSettings) {
+                missouriCalculationError = new Error("Configure Missouri withholding to estimate net pay.")
+            }
+
+            if (!hasManualMissouriTax && !paycheckDateInput.value) {
+                missouriCalculationError = new Error("Select a paycheck date to estimate Missouri withholding.")
+            }
+
+            if (missouriWithholdingSettings && paycheckDateInput.value && !hasManualMissouriTax) {
+                try {
+                    const stateTaxableWages = result.taxableWages.stateTaxableWages
+
+                    const payPeriodsByFrequency = {
+                        weekly: 52,
+                        biweekly: 26,
+                        semimonthly: 24,
+                        monthly: 12
+                    }
+
+                    const payPeriodsPerYear = payPeriodsByFrequency[incomeSource.frequency]
+
+                    if (!payPeriodsPerYear) {
+                        throw new Error("Unsupported pay frequency")
+                    }
+
+                    const missouriOptions = {
+                        filingStatus: missouriWithholdingSettings.filing_status,
+                        payPeriodsPerYear,
+                        additionalWithholding: Number(missouriWithholdingSettings.additional_withholding),
+                        reducedWithholding:
+                            missouriWithholdingSettings.reduced_withholding === null
+                                ? null
+                                : Number(missouriWithholdingSettings.reduced_withholding),
+                        exemptFromWithholding: missouriWithholdingSettings.exempt_from_withholding
+                    }
+
+                    const missouriEstimate = calculateMissouriWithholdingPerPaycheck(
+                        stateTaxableWages,
+                        paycheckDateInput.value,
+                        missouriOptions,
+                    )
+
+                    missouriWithholding = missouriEstimate.missouriWithholding
+
+                    console.log("Missouri withholding calculation:", {
+                        paycheckDate: paycheckDateInput.value,
+                        stateTaxableWages,
+                        missouriWithholding: missouriEstimate.missouriWithholding,
+                        missouriEstimate
+                    })
+                } catch (error) {
+                    console.warn("Missouri withholding estimate unavailable:", error.message)
+                    missouriCalculationError = error
+                }
+            }
+
+            if (missouriCalculationError) {
+                totalDeductionsDisplay.textContent = "Unavailable"
+                netPayDisplay.textContent = missouriCalculationError.message
+                deductionBreakdownContainer.innerHTML = ""
+                bankDepositsContainer.textContent = "Cannot calculate deposits without Missouri withholding."
+
+                return
+            }
+
+            const finalNetPayCents = Math.round(estimatedNetAfterFederal * 100) - Math.round(missouriWithholding * 100)
+
+            if (finalNetPayCents < 0) {
+                throw new Error("Missouri withholding exceeds remaining paycheck")
+            }
+
+            const finalEstimateNetPay = finalNetPayCents / 100
+
             bankDepositsContainer.innerHTML = ""
 
             if (depositRules.length === 0) {
@@ -1097,7 +1183,7 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
             } else {
                 try {
                     const distribution = calculateDepositDistribution(
-                        estimatedNetAfterFederal,
+                        finalEstimateNetPay,
                         depositRules
                     )
 
@@ -1141,11 +1227,12 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
             const totalWithheld = Math.round((
                 result.totalDeductions +
                 result.automaticFicaApplied.totalFica +
-                federalWithholding
+                federalWithholding +
+                missouriWithholding
             ) * 100) / 100
 
             totalDeductionsDisplay.textContent = `-${formatCurrency(totalWithheld)}`
-            netPayDisplay.textContent = formatCurrency(estimatedNetAfterFederal)
+            netPayDisplay.textContent = formatCurrency(finalEstimateNetPay)
 
             deductionBreakdownContainer.innerHTML = ""
 
@@ -1194,6 +1281,21 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
 
                 federalRow.append(federalName, federalAmount)
                 deductionBreakdownContainer.appendChild(federalRow)
+            }
+
+            if (missouriWithholding > 0) {
+                const missouriRow = document.createElement("div")
+                missouriRow.className = "flex justify-between text-sm gap-3"
+
+                const missouriName = document.createElement("span")
+                missouriName.className = "text-base-content/70"
+                missouriName.textContent = "Missouri Income Tax"
+
+                const missouriAmount = document.createElement("span")
+                missouriAmount.textContent = `-${formatCurrency(missouriWithholding)}`
+
+                missouriRow.append(missouriName, missouriAmount)
+                deductionBreakdownContainer.appendChild(missouriRow)
             }
         } catch (error) {
             grossPayDisplay.textContent = "Invalid earnings"
