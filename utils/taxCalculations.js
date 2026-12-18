@@ -1,8 +1,8 @@
-import { calculateDeductionAmount } from "./deductionCalculations.js"
+import { calculatePaycheckDeductions } from "./deductionCalculations.js"
 import { federal2026 } from "./taxTables/federal2026.js"
 import { getFederalTaxTableForPaycheck } from "./taxTables/index.js"
 
-export const calculateTaxableWages = (grossPay, deductions) => {
+export const calculateTaxableWages = (grossPay, deductions, options = {}) => {
     const gross = Number(grossPay)
 
     if (!Number.isFinite(gross) || gross < 0) {
@@ -19,13 +19,20 @@ export const calculateTaxableWages = (grossPay, deductions) => {
     let stateCents = grossCents
     let ficaCents = grossCents
 
-    for (const deduction of deductions) {
-        if (deduction.active === false || deduction.category === "tax") {
+    const breakdown =
+        options.deductionsBreakdown ??
+        calculatePaycheckDeductions(
+            gross,
+            deductions,
+            options
+        ).breakdown
+
+    for (const deduction of breakdown) {
+        if (deduction.category === "tax") {
             continue
         }
 
-        const amount = calculateDeductionAmount(gross, deduction)
-        const deductionCents = Math.round(amount * 100)
+        const deductionCents = Math.round(deduction.amount * 100)
 
         if (deduction.reduces_federal_taxable_wages === true) {
             federalCents -= deductionCents
@@ -121,7 +128,7 @@ export const calculatePayrollTaxEstimate = (grossPay, deductions, options = {}) 
 
     const socialSecurityWagesYtd = options.socialSecurityWagesYtd ?? 0
     const medicareWagesYtd = options.medicareWagesYtd ?? 0
-    const taxableWages = calculateTaxableWages(grossPay, deductions)
+    const taxableWages = calculateTaxableWages(grossPay, deductions, options)
     const ficaWithholding = calculateFicaWithholding(
         taxableWages.ficaTaxableWages,
         taxYear,

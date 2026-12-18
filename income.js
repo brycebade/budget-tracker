@@ -21,10 +21,7 @@ import { renderIncomeDepositModal } from "./incomeDepositModal.js"
 import { renderIncomeDeductionsModal } from "./incomeDeductionsModal.js"
 import { renderPaycheckEstimatorModal } from "./paycheckEstimatorModal.js"
 import { calculateGrossPay } from "./utils/paycheckCalculations.js"
-import {
-    estimatePaycheckDepositsWithFica,
-    estimatePaycheckWithFica
-} from "./utils/paycheckEstimate.js"
+import { estimatePaycheckWithFica } from "./utils/paycheckEstimate.js"
 import { calculateDepositDistribution } from "./utils/depositCalculations.js"
 import { renderIncomeFederalWithholdingModal } from "./incomeFederalWithholdingModal.js"
 import { calculateFederalWithholdingPerPaycheck } from "./utils/taxCalculations.js"
@@ -865,9 +862,6 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
         depositRules = await getIncomeDepositRules(incomeSourceId)
         federalWithholdingSettings = await getIncomeFederalWithholdingSettings(incomeSourceId)
         missouriWithholdingSettings = await getIncomeMissouriWithholdingSettings(incomeSourceId)
-
-        console.log("Estimator federal withholding settings:", federalWithholdingSettings)
-        console.log("Estimator Missouri withholding settings:", missouriWithholdingSettings)
     } catch (error) {
         console.error("Failed to load paycheck settings:", error)
         alert("Unable to load paycheck settings.")
@@ -886,8 +880,6 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
 
         paycheckDateInput.value = `${year}-${month}-${day}`
     }
-
-    console.log("Estimator paycheck date:", paycheckDateInput.value)
 
     const regularHoursInput = document.getElementById("estimatorRegularHours")
     const overtimeHoursInput = document.getElementById("estimatorOvertimeHours")
@@ -1062,13 +1054,6 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
                             )
 
                     federalWithholding = federalEstimate.federalWithholding
-
-                    console.log("Federal withholding calculation:", {
-                        paycheckDate: paycheckDateInput.value,
-                        federalTaxableWages,
-                        federalWithholding: federalEstimate.federalWithholding,
-                        federalEstimate
-                    })
                 } catch (error) {
                     federalCalculationError = error
                     console.warn("Federal withholding estimate unavailable:", error.message)
@@ -1146,13 +1131,6 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
                     )
 
                     missouriWithholding = missouriEstimate.missouriWithholding
-
-                    console.log("Missouri withholding calculation:", {
-                        paycheckDate: paycheckDateInput.value,
-                        stateTaxableWages,
-                        missouriWithholding: missouriEstimate.missouriWithholding,
-                        missouriEstimate
-                    })
                 } catch (error) {
                     console.warn("Missouri withholding estimate unavailable:", error.message)
                     missouriCalculationError = error

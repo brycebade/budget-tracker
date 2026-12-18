@@ -107,7 +107,7 @@ export const calculateAdjustedRegularRate = ({hourlyRate, earnings}) => {
         return 0
     }
 
-    const eligibleFixedPayCens = earnings
+    const eligibleFixedPayCents = earnings
         .filter((earning) => {
             return (
                 earning.kind === "fixed" &&
@@ -118,7 +118,7 @@ export const calculateAdjustedRegularRate = ({hourlyRate, earnings}) => {
             return total + Math.round(earning.amount * 100)
         }, 0)
 
-    const eligibleEarningsCents = Math.round(straightTime.straightTimeWorkedPay * 100) + eligibleFixedPayCens
+    const eligibleEarningsCents = Math.round(straightTime.straightTimeWorkedPay * 100) + eligibleFixedPayCents
     const adjustedRegularRate = (eligibleEarningsCents / 100) / straightTime.workedHours
 
     return Math.round(adjustedRegularRate * 100) / 100
