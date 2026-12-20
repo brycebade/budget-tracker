@@ -1,6 +1,7 @@
 import { calculatePaycheckDeductions } from "./deductionCalculations.js"
 import { federal2026 } from "./taxTables/federal2026.js"
 import { getFederalTaxTableForPaycheck } from "./taxTables/index.js"
+import { DEDUCTION_CATEGORY } from "./payrollConstants.js"
 
 export const calculateTaxableWages = (grossPay, deductions, options = {}) => {
     const gross = Number(grossPay)
@@ -28,7 +29,7 @@ export const calculateTaxableWages = (grossPay, deductions, options = {}) => {
         ).breakdown
 
     for (const deduction of breakdown) {
-        if (deduction.category === "tax") {
+        if (deduction.category === DEDUCTION_CATEGORY.TAX) {
             continue
         }
 

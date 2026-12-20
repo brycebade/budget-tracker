@@ -297,3 +297,26 @@ test("reuses calculated deductions for taxable wages", () => {
     assert.equal(payrollTaxes.taxableWages.stateTaxableWages, 2352.99)
     assert.equal(payrollTaxes.taxableWages.ficaTaxableWages, 2400)
 })
+
+test("rejects unknown deduction configuration fields", () => {
+    assert.throws(() => {
+        calculateDeductionAmount(2000, {
+            method: "percentage",
+            value: 2,
+            round_method: "up"
+        })
+    }, /Unknown deduction field: round_method/)
+})
+
+test("rejects invalid excluded earning identifiers", () => {
+    assert.throws(() => {
+        calculateDeductionAmount(2000, {
+            method: "percentage",
+            value: 2,
+            calculation_basis: "eligible_earnings",
+            excluded_earning_types: ["on-call"]
+        }, {
+            eligibleEarnings: 1800
+        })
+    }, /Invalid excluded earning types/)
+})

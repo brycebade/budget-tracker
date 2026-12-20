@@ -1,3 +1,58 @@
+import {
+    DEDUCTION_METHOD,
+    DEDUCTION_BASIS,
+    ROUNDING_METHOD
+} from "./payrollConstants.js"
+
+const allowedDeductionFields = new Set([
+    "id",
+    "income_source_id",
+    "name",
+    "category",
+    "method",
+    "value",
+    "active",
+    "created_at",
+    "updated_at",
+    "tax_type",
+    "calculation_basis",
+    "excluded_earning_types",
+    "rounding_method",
+    "reduces_federal_taxable_wages",
+    "reduces_state_taxable_wages",
+    "reduces_fica_taxable_wages"
+])
+
+const validateDeductionConfiguration = (deduction) => {
+    if (
+        !deduction ||
+        typeof deduction !== "object" ||
+        Array.isArray(deduction)
+    ) {
+        throw new Error("Invalid deduction configuration")
+    }
+
+    for (const field of Object.keys(deduction)) {
+        if (!allowedDeductionFields.has(field)) {
+            throw new Error(`Unknown deduction field: ${field}`)
+        }
+    }
+
+    if (deduction.excluded_earning_types != null) {
+        const excludedTypes = deduction.excluded_earning_types
+
+        if (
+            !Array.isArray(excludedTypes) ||
+            excludedTypes.some(type =>
+                typeof type !== "string" ||
+                !/^[a-z][a-z0-9_]*$/.test(type)
+            )
+        ) {
+            throw new Error("Invalid excluded earning types")
+        }
+    }
+}
+
 export const calculateEligibleEarnings = (weeklyResults, excludedEarningTypes = []) => {
     if (!Array.isArray(weeklyResults)) {
         throw new Error("Invalid weekly earnings results")
@@ -41,6 +96,8 @@ export const calculateEligibleEarnings = (weeklyResults, excludedEarningTypes = 
 }
 
 export const calculateDeductionAmount = (grossPay, deduction, options = {}) => {
+    validateDeductionConfiguration(deduction)
+
     const grossCents = Math.round(Number(grossPay) * 100)
     const value = Number(deduction.value)
 
@@ -54,20 +111,20 @@ export const calculateDeductionAmount = (grossPay, deduction, options = {}) => {
         throw new Error("Deduction amount must be greater than zero")
     }
 
-    if (deduction.method === "percentage" && value > 100) {
+    if (deduction.method === DEDUCTION_METHOD.PERCENTAGE && value > 100) {
         throw new Error("Deduction percentage cannot exceed 100%")
     }
 
-    if (deduction.method === "fixed") {
+    if (deduction.method === DEDUCTION_METHOD.FIXED) {
         return Math.round(value * 100) / 100
     }
 
-    if (deduction.method === "percentage") {
-        const calculationBasis = deduction.calculation_basis ?? "gross_pay"
+    if (deduction.method === DEDUCTION_METHOD.PERCENTAGE) {
+        const calculationBasis = deduction.calculation_basis ?? DEDUCTION_BASIS.GROSS_PAY
 
         let basisCents = grossCents
 
-        if (calculationBasis === "eligible_earnings") {
+        if (calculationBasis === DEDUCTION_BASIS.ELIGIBLE_EARNINGS) {
             const eligibleEarnings =
                 options.weeklyResults !== undefined
                     ? calculateEligibleEarnings(
@@ -88,14 +145,14 @@ export const calculateDeductionAmount = (grossPay, deduction, options = {}) => {
             if (basisCents > grossCents) {
                 throw new Error("Eligible earnings cannot exceed gross pay")
             }
-        } else if (calculationBasis !== "gross_pay") {
+        } else if (calculationBasis !== DEDUCTION_BASIS.GROSS_PAY) {
             throw new Error("Invalid deduction calculation basis")
         }
 
         const deductionCents = calculatePercentageDeductionCents(
             basisCents,
             value,
-            deduction.rounding_method ?? "nearest"
+            deduction.rounding_method ?? ROUNDING_METHOD.NEAREST
         )
 
         return deductionCents / 100
@@ -145,7 +202,7 @@ export const calculatePaycheckDeductions = (grossPay, deductions, options = {}) 
     }
 }
 
-const calculatePercentageDeductionCents = (basisCents, percentage, roundingMethod = "nearest") => {
+const calculatePercentageDeductionCents = (basisCents, percentage, roundingMethod = ROUNDING_METHOD.NEAREST) => {
     const scaledPercentage = Math.round(percentage * 10000)
 
     if (percentage !== scaledPercentage / 10000) {
@@ -166,9 +223,9 @@ const calculatePercentageDeductionCents = (basisCents, percentage, roundingMetho
     const remainder = numerator % denominator
 
     switch (roundingMethod) {
-        case "nearest": return wholeCents + (remainder >= denominator / 2 ? 1 : 0)
-        case "up": return wholeCents + (remainder > 0 ? 1 : 0)
-        case "down": return wholeCents
+        case ROUNDING_METHOD.NEAREST: return wholeCents + (remainder >= denominator / 2 ? 1 : 0)
+        case ROUNDING_METHOD.UP: return wholeCents + (remainder > 0 ? 1 : 0)
+        case ROUNDING_METHOD.DOWN: return wholeCents
 
         default: throw new Error("Invalid deduction rounding method")
     }

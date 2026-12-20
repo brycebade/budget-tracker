@@ -1,3 +1,8 @@
+import {
+    EARNING_KIND,
+    WORKED_PAY_TYPE
+} from "./payrollConstants.js"
+
 export const calculateWeeklyHours = (earnings) => {
     if (!Array.isArray(earnings)) {
         throw new Error("Earnings must be an array")
@@ -7,13 +12,13 @@ export const calculateWeeklyHours = (earnings) => {
     let paidLeaveHours = 0
 
     for (const earning of earnings) {
-        if (earning.kind === "fixed") {
+        if (earning.kind === EARNING_KIND.FIXED) {
             continue
         }
 
         if (
-            earning.kind !== "worked" &&
-            earning.kind !== "paid_leave"
+            earning.kind !== EARNING_KIND.WORKED &&
+            earning.kind !== EARNING_KIND.PAID_LEAVE
         ) {
             throw new Error("Invalid earning kind")
         }
@@ -24,11 +29,11 @@ export const calculateWeeklyHours = (earnings) => {
             throw new Error("Invalid earning hours")
         }
 
-        if (earning.kind === "worked") {
+        if (earning.kind === EARNING_KIND.WORKED) {
             workedHours += hours
         }
 
-        if (earning.kind === "paid_leave") {
+        if (earning.kind === EARNING_KIND.PAID_LEAVE) {
             paidLeaveHours += hours
         }
     }
@@ -65,7 +70,7 @@ export const calculateWeeklyStraightTimeEarnings = ({hourlyRate, earnings}) => {
     let fixedPayCents = 0
 
     for (const earning of earnings) {
-        if (earning.kind === "fixed") {
+        if (earning.kind === EARNING_KIND.FIXED) {
             if (
                 !Number.isFinite(earning.amount) ||
                 earning.amount < 0
@@ -78,13 +83,13 @@ export const calculateWeeklyStraightTimeEarnings = ({hourlyRate, earnings}) => {
             continue
         }
 
-        if (earning.kind === "worked") {
+        if (earning.kind === EARNING_KIND.WORKED) {
             const rate = calculateStraightTimeRate(hourlyRate, earning.differentialPercent ?? 0)
 
             workedPayCents += Math.round(earning.hours * rate * 100)
         }
 
-        if (earning.kind === "paid_leave") {
+        if (earning.kind === EARNING_KIND.PAID_LEAVE) {
             paidLeavePayCents += Math.round(earning.hours * hourlyRate * 100)
         }
     }
@@ -110,7 +115,7 @@ export const calculateAdjustedRegularRate = ({hourlyRate, earnings}) => {
     const eligibleFixedPayCents = earnings
         .filter((earning) => {
             return (
-                earning.kind === "fixed" &&
+                earning.kind === EARNING_KIND.FIXED &&
                 earning.includeInRegularRate === true
             )
     })
@@ -161,28 +166,25 @@ export const calculateWeeklyEarnings = ({hourlyRate, overtimeMultiplier = 1.5, e
         let rate = null
         let amountCents = 0
 
-        if (earning.kind === "fixed") {
+        if (earning.kind === EARNING_KIND.FIXED) {
             amountCents = Math.round(earning.amount * 100)
         }
 
-        if (earning.kind === "paid_leave") {
+        if (earning.kind === EARNING_KIND.PAID_LEAVE) {
             rate = hourlyRate
             amountCents = Math.round(earning.hours * rate * 100)
         }
 
-        if (earning.kind === "worked") {
-            const payType = earning.payType ?? "regular"
+        if (earning.kind === EARNING_KIND.WORKED) {
+            const payType = earning.payType ?? WORKED_PAY_TYPE.REGULAR
 
-            if (
-                !["regular", "overtime", "holiday_overtime"]
-                    .includes(payType)
-            ) {
+            if (!Object.values(WORKED_PAY_TYPE).includes(payType)) {
                 throw new Error("Invalid worked pay type")
             }
 
             const isOvertime =
-                payType === "overtime" ||
-                payType === "holiday_overtime"
+                payType === WORKED_PAY_TYPE.OVERTIME ||
+                payType === WORKED_PAY_TYPE.HOLIDAY_OVERTIME
 
                 if (isOvertime) {
                     rate = calculateAdjustedOvertimeRate({

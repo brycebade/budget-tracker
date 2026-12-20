@@ -7,6 +7,10 @@ import {
 } from "./taxCalculations.js"
 import { calculateAdvancedGrossPay } from "./advancedPaycheckCalculations.js"
 import { calculateMissouriWithholdingPerPaycheck } from "./missouriWithholding.js"
+import {
+    DEDUCTION_CATEGORY,
+    TAX_TYPE
+} from "./payrollConstants.js"
 
 export const estimatePaycheck = (payDetails, deductions) => {
     const grossResults = calculateGrossPay(payDetails)
@@ -36,7 +40,7 @@ const applyFicaToEstimate = (estimate, deductions, taxOptions = {}) => {
     const hasUnclassifiedTax = deductions.some((deduction) => {
         return (
             deduction.active !== false &&
-            deduction.category === "tax" &&
+            deduction.category === DEDUCTION_CATEGORY.TAX &&
             !deduction.tax_type
         )
     })
@@ -60,22 +64,22 @@ const applyFicaToEstimate = (estimate, deductions, taxOptions = {}) => {
             .filter((deduction) => {
                 return (
                     deduction.active !== false &&
-                    deduction.category === "tax"
+                    deduction.category === DEDUCTION_CATEGORY.TAX
                 )
             })
             .map((deduction) => deduction.tax_type)
     )
 
     const automaticFicaApplied = {
-        socialSecurity: manualTaxTypes.has("social_security")
+        socialSecurity: manualTaxTypes.has(TAX_TYPE.SOCIAL_SECURITY)
             ? 0
             : fica.socialSecurity,
 
-        medicare: manualTaxTypes.has("medicare")
+        medicare: manualTaxTypes.has(TAX_TYPE.MEDICARE)
             ? 0
             : fica.medicare,
 
-        additionalMedicare: manualTaxTypes.has("additional_medicare")
+        additionalMedicare: manualTaxTypes.has(TAX_TYPE.ADDITIONAL_MEDICARE)
             ? 0
             : fica.additionalMedicare
     }
@@ -117,7 +121,7 @@ const applyIncomeTaxToEstimate = (
         deductions
             .filter(deduction =>
                 deduction.active !== false &&
-                deduction.category === "tax"
+                deduction.category === DEDUCTION_CATEGORY.TAX
             )
             .map(deduction => deduction.tax_type)
     )
@@ -125,7 +129,7 @@ const applyIncomeTaxToEstimate = (
     let federalWithholding = 0
     let missouriWithholding = 0
 
-    if (!manualTaxTypes.has("federal_income")) {
+    if (!manualTaxTypes.has(TAX_TYPE.FEDERAL_INCOME)) {
         if (!federalOptions) {
             throw new Error("Federal withholding settings are required")
         }
@@ -145,7 +149,7 @@ const applyIncomeTaxToEstimate = (
         }
     }
 
-    if (!manualTaxTypes.has("state_income")) {
+    if (!manualTaxTypes.has(TAX_TYPE.STATE_INCOME)) {
         if (!missouriOptions) {
             throw new Error(
                 "Missouri withholding settings are required"
