@@ -1,7 +1,9 @@
 import { federal2026 } from "./federal2026.js"
+import { federal2027 } from "./federal2027.js"
 
 const federalTaxTables = {
-    [federal2026.year]: federal2026
+    [federal2026.year]: federal2026,
+    [federal2027.year]: federal2027
 }
 
 export const getFederalTaxTableForPaycheck = (paycheckDate) => {

@@ -973,8 +973,20 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
 
             let result
 
+            const taxYear = paycheckDateInput.valueAsDate?.getUTCFullYear()
+
+            if (!Number.isInteger(taxYear)) {
+                throw new Error("Selec a valid paycheck date")
+            }
+
             try {
-                result = estimatePaycheckWithFica(payDetails, deductions)
+                result = estimatePaycheckWithFica(
+                    payDetails,
+                    deductions,
+                    {
+                        taxYear
+                    }
+                )
             } catch (error) {
                 if (error.message !== "Deductions cannot exceed gross pay") {
                     throw error
@@ -1276,14 +1288,15 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
                 deductionBreakdownContainer.appendChild(missouriRow)
             }
         } catch (error) {
-            grossPayDisplay.textContent = "Invalid earnings"
+            grossPayDisplay.textContent = "Estimate Unavailable"
             regularPayDisplay.textContent = "—"
             overtimePayDisplay.textContent = "—"
             shiftDifferentialPayDisplay.textContent = "—"
             additionalEarningsPayDisplay.textContent = "—"
             summaryGrossPayDisplay.textContent = "—"
             totalDeductionsDisplay.textContent = "—"
-            netPayDisplay.textContent = "—"
+            netPayDisplay.textContent = error.message
+            bankDepositsContainer.textContent = "Paycheck estimate unavailable"
             deductionBreakdownContainer.innerHTML = "" 
             console.error(error)
         }

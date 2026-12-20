@@ -243,3 +243,64 @@ test("prevents duplicate withholding with manual tax overrides", () => {
     assert.equal(result.automaticFicaApplied.medicare, 21.75)
     assert.equal(result.estimatedFinalNetPay, 1278.25)
 })
+
+test("calculates a complete 2027 paycheck", () => {
+    const workweeks = [
+        {
+            hourlyRate: 20,
+            earnings: [
+                {
+                    kind: "worked",
+                    earningType: "regular",
+                    hours: 40
+                }
+            ]
+        },
+        {
+            hourlyRate: 20,
+            earnings: [
+                {
+                    kind: "worked",
+                    earningType: "regular",
+                    hours: 40
+                }
+            ]
+        }
+    ]
+
+    const deductions = [
+        {
+            name: "Medical Insurance",
+            method: "fixed",
+            value: 100,
+            reduces_federal_taxable_wages: true,
+            reduces_state_taxable_wages: true,
+            reduces_fica_taxable_wages: true
+        }
+    ]
+
+    const options = {
+        paycheckDate: "2027-01-08",
+        payPeriodsPerYear: 26,
+        federalOptions: {
+            filingStatus: "single_or_married_separately"
+        },
+        missouriOptions: {
+            filingStatus: "single"
+        }
+    }
+
+    const result = estimateAdvancedPaycheck(
+        workweeks,
+        deductions,
+        options
+    )
+
+    assert.equal(result.grossPay, 1600)
+    assert.equal(result.totalDeductions, 100)
+    assert.equal(result.automaticFicaApplied.socialSecurity, 93)
+    assert.equal(result.automaticFicaApplied.medicare, 21.75)
+    assert.equal(result.automaticFederalWithholding, 93.54)
+    assert.equal(result.automaticMissouriWithholding, 33)
+    assert.equal(result.estimatedFinalNetPay, 1258.71)
+})

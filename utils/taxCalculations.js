@@ -66,7 +66,7 @@ export const calculateFicaWithholding = (
 ) => {
     const socialSecurityWageLimits = {
         2026: 184500,
-        2027: 192399
+        2027: 192300
     }
 
     const wageLimit = socialSecurityWageLimits[taxYear]
