@@ -27,6 +27,8 @@ import { renderIncomeFederalWithholdingModal } from "./incomeFederalWithholdingM
 import { calculateFederalWithholdingPerPaycheck } from "./utils/taxCalculations.js"
 import { renderIncomeMissouriWithholdingModal } from "./incomeMissouriWithholdingModal.js"
 import { calculateMissouriWithholdingPerPaycheck } from "./utils/missouriWithholding.js"
+import { renderAdvancedPaycheckEstimatorModal } from "./advancedPaycheckEstimatorModal.js"
+import { initializeAdvancedWorkweeks } from "./advancedPaycheckEstimator.js"
 
 renderLayout({
     title: "Income",
@@ -148,6 +150,13 @@ const renderIncomeSources = () => {
                                             data-income-id="${incomeSource.id}"
                                         >
                                             Estimate Paycheck
+                                        </button>
+
+                                        <button
+                                            class="btn btn-sm btn-outline estimateAdvancedPaycheckButton"
+                                            data-income-id="${incomeSource.id}"
+                                        >
+                                            Advanced Estimate
                                         </button>
                                     ` : ""}
 
@@ -976,7 +985,7 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
             const taxYear = paycheckDateInput.valueAsDate?.getUTCFullYear()
 
             if (!Number.isInteger(taxYear)) {
-                throw new Error("Selec a valid paycheck date")
+                throw new Error("Select a valid paycheck date")
             }
 
             try {
@@ -1387,6 +1396,43 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
     updatePaycheckEstimate()
 
     const closeButton = document.getElementById("closePaycheckEstimatorButton")
+
+    closeButton.addEventListener("click", () => {
+        modal.close()
+    })
+
+    modal.showModal()
+})
+
+incomeSourcesContainer.addEventListener("click", (event) => {
+    const button = event.target.closest(".estimateAdvancedPaycheckButton")
+
+    if (!button) {
+        return
+    }
+
+    const incomeSource = incomeSources.find(source => source.id === button.dataset.incomeId)
+
+    if (!incomeSource) {
+        console.error("Income source not found")
+        return
+    }
+
+    const nextPayday = getNextPayday(incomeSource)
+
+    let paycheckDate = ""
+
+    if (nextPayday) {
+        const year = nextPayday.getFullYear()
+        const month = String(nextPayday.getMonth() + 1).padStart(2, "0")
+        const day = String(nextPayday.getDate()).padStart(2, "0")
+
+        paycheckDate = `${year}-${month}-${day}`
+    }
+
+    const modal = renderAdvancedPaycheckEstimatorModal(incomeSource, paycheckDate)
+    initializeAdvancedWorkweeks(modal, incomeSource)
+    const closeButton = modal.querySelector("#closeAdvancedPaycheckEstimatorButton")
 
     closeButton.addEventListener("click", () => {
         modal.close()

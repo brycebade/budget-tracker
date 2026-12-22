@@ -37,3 +37,47 @@ export const TAX_TYPE = Object.freeze({
     MEDICARE: "medicare",
     ADDITIONAL_MEDICARE: "additional_medicare"
 })
+
+export const ADVANCED_EARNING_TYPES = Object.freeze({
+    regular: {
+        label: "Regular Hours",
+        kind: EARNING_KIND.WORKED,
+        payType: WORKED_PAY_TYPE.REGULAR
+    },
+    overtime: {
+        label: "Overtime",
+        kind: EARNING_KIND.WORKED,
+        payType: WORKED_PAY_TYPE.OVERTIME
+    },
+    holiday_overtime: {
+        label: "Holiday Overtime",
+        kind: EARNING_KIND.WORKED,
+        payType: WORKED_PAY_TYPE.HOLIDAY_OVERTIME
+    },
+    paid_holiday: {
+        label: "Paid Holiday",
+        kind: EARNING_KIND.PAID_LEAVE
+    },
+    vacation: {
+        label: "Vacation",
+        kind: EARNING_KIND.PAID_LEAVE
+    },
+    sick: {
+        label: "Sick Leave",
+        kind: EARNING_KIND.PAID_LEAVE
+    },
+    personal: {
+        label: "Personal Leave",
+        kind: EARNING_KIND.PAID_LEAVE
+    },
+    On_call: {
+        label: "On-Call Compensation",
+        kind: EARNING_KIND.FIXED,
+        includeInRegularRate: true
+    },
+    other_fixed: {
+        label: "Other Fixed Earnings",
+        kind: EARNING_KIND.FIXED,
+        includeInRegularRate: false
+    }
+})
