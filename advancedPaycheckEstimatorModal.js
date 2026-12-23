@@ -1,4 +1,40 @@
-import { ADVANCED_EARNING_TYPES } from "./utils/payrollConstants.js"
+import { 
+    ADVANCED_EARNING_TYPES,
+    EARNING_KIND
+} from "./utils/payrollConstants.js"
+
+const earningColors = Object.freeze({
+    regular: "#2563eb",
+    overtime: "#d97706",
+    holiday_overtime: "#7c3aed",
+    paid_holiday: "#a855f7",
+    vacation: "#059669",
+    sick: "#0891b2",
+    personal: "#64748b"
+})
+
+const formatCurrency = (amount) => {
+    return amount.toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD"
+    })
+}
+
+const createPaycheckSummaryRow = (label, amount) => {
+    const row = document.createElement("div")
+    row.className = "flex justify-between items-center gap-3 text-sm"
+
+    const description = document.createElement("span")
+    description.textContent = label
+
+    const value = document.createElement("span")
+    value.classname = "tabular-nums"
+    value.textContent = formatCurrency(amount)
+
+    row.append(description, value)
+
+    return row
+}
 
 export const createAdvancedEarningRow = () => {
     const row = document.createElement("div")
@@ -105,9 +141,202 @@ export const createAdvancedWorkweekCard = () => {
         >
             + Add Earning
         </button>
+
+        <div
+            class="advancedWorkweekSummary border-t border-base-300 pt-3 space-y-3"
+            hidden
+        ></div>
     `
 
     return card
+}
+
+export const renderAdvancedWorkweekSummary = (container, week) => {
+    container.replaceChildren()
+
+    const hourlyEarnings = week.earningsBreakdown.filter(earning =>
+        earning.kind !== EARNING_KIND.FIXED &&
+        earning.hours > 0
+    )
+
+    const fixedEarnings = week.earningsBreakdown.filter(earning =>
+        earning.kind === EARNING_KIND.FIXED &&
+        earning.amount > 0
+    )
+
+    const earnings = [...hourlyEarnings, ...fixedEarnings]
+
+    container.hidden = earnings.length === 0
+
+    if (earnings.length === 0) {
+        return
+    }
+
+    const formatCurrency = amount =>
+        amount.toLocaleString("en-US", {
+            style: "currency",
+            currency: "USD"
+        })
+
+    container.innerHTML = `
+        <div class="flex justify-between items-center">
+            <h4 class="font-semibold">Weekly Earnings</h4>
+            <span class="weeklyPaidHours text-sm"></span>
+        </div>
+
+        <div
+            class="weeklyHoursBar flex h-3 rounded-full overflow-hidden"
+            aria-hidden="true"
+        ></div>
+
+        <div class="weeklyEarningLines space-y-2"></div>
+
+        <div class="flex justify-between border-t border-base-300 pt-3">
+            <span class="font-semibold">Weekly Gross Pay</span>
+            <span class="weeklyGrossPay font-bold"></span>
+        </div>
+    `
+
+    container.querySelector(".weeklyPaidHours").textContent = `${week.totalPaidHours.toFixed(2)} paid hours`
+    container.querySelector(".weeklyGrossPay").textContent = formatCurrency(week.grossPay)
+
+    const bar = container.querySelector(".weeklyHoursBar")
+    const lines = container.querySelector(".weeklyEarningLines")
+
+    if (week.totalPaidHours === 0) {
+        bar.remove()
+    }
+
+    for (const earning of earnings) {
+        const isFixed = earning.kind === EARNING_KIND.FIXED
+        const color = earningColors[earning.earningType] ?? "#64748b"
+        let label = ADVANCED_EARNING_TYPES[earning.earningType].label
+
+        if (earning.differentialPercent > 0) {
+            label += ` (+${earning.differentialPercent} %)`
+        }
+
+        if (!isFixed) {
+            const segment = document.createElement("div")
+
+            segment.style.width = `${earning.hours / week.totalPaidHours * 100}%`
+            segment.style.backgroundColor = color
+
+            bar.appendChild(segment)
+        }
+
+        const row = document.createElement("div")
+        row.className = "flex justify-between items-center gap-3 text-sm"
+
+        const description = document.createElement("div")
+        description.className = "flex items-center gap-2"
+
+        if (!isFixed) {
+            const dot = document.createElement("span")
+
+            dot.className = "w-2.5 h-2.5 rounded-full shrink-0"
+            dot.style.backgroundColor = color
+
+            description.appendChild(dot)
+        }
+
+        const text = document.createElement("span")
+        text.textContent = isFixed
+            ? label
+            : `${label} • ${earning.hours.toFixed(2)} hrs`
+
+        description.appendChild(text)
+
+        const amount = document.createElement("span")
+        amount.textContent = formatCurrency(earning.amount)
+
+        row.append(description, amount)
+
+        lines.appendChild(row)
+    }
+}
+
+export const renderAdvancedPaycheckSummary = (container, result) => {
+    container.replaceChildren()
+
+    container.hidden = false
+    
+    container.innerHTML = `
+        <h4 class="font-semibold text-lg">
+            Paycheck Summary
+        </h4>
+
+        <div class="paycheckDeductionLines space-y-2"></div>
+        <div class="paycheckTaxLines space-y-2"></div>
+
+        <div class="flex justify-between items-center border-t border-base-300 pt-3">
+            <span class="font-semibold">
+                Total Deductions and Taxes
+            </span>
+
+            <span class="paycheckTotalDeductions font-semibold tabular-nums"></span>
+        </div>
+
+        <div class="border-t border-base-300 pt-4">
+            <p class="text-sm text-base-content/70">
+                Estimated Take-Home Pay
+            </p>
+
+            <p class="paycheckNetPay text-3xl font-bold text-success tabular-nums"></p>
+        </div>
+    `
+
+    const deductionLines = container.querySelector(".paycheckDeductionLines")
+
+    for (const deduction of result.deductionsBreakdown) {
+        deductionLines.appendChild(
+            createPaycheckSummaryRow(
+                deduction.name,
+                -deduction.amount
+            )
+        )
+    }
+
+    const taxLines = container.querySelector(".paycheckTaxLines")
+
+    const automaticTaxes = [
+        {
+            label: "Social Security",
+            amount: result.automaticFicaApplied.socialSecurity
+        },
+        {
+            label: "Medicare",
+            amount: result.automaticFicaApplied.medicare
+        },
+        {
+            label: "Additional Medicare",
+            amount: result.automaticFicaApplied.additionalMedicare
+        },
+        {
+            label: "Federal Withholding",
+            amount: result.automaticFederalWithholding
+        },
+        {
+            label: "Missouri Withholding",
+            amount: result.automaticMissouriWithholding
+        }
+    ]
+
+    for (const tax of automaticTaxes) {
+        if (tax.amount > 0) {
+            taxLines.appendChild(
+                createPaycheckSummaryRow(
+                    tax.label,
+                    -tax.amount
+                )
+            )
+        }
+    }
+
+    const totalDeductions = result.grossPay - result.estimatedFinalNetPay
+
+    container.querySelector(".paycheckTotalDeductions").textContent = formatCurrency(totalDeductions)
+    container.querySelector(".paycheckNetPay").textContent = formatCurrency(result.estimatedFinalNetPay)
 }
 
 export const renderAdvancedPaycheckEstimatorModal = (incomeSource, paycheckDate = "") => {
@@ -197,6 +426,12 @@ export const renderAdvancedPaycheckEstimatorModal = (incomeSource, paycheckDate 
                             </p>
 
                             <p id="advancedEstimatorError" class="text-sm text-error" hidden></p>
+
+                            <div
+                                id="advancedEstimatorPaycheckSummary"
+                                class="border-t border-base-300 pt-4 mt-4 space-y-4"
+                                hidden
+                            ></div>
                         </div>
                     </div>
 

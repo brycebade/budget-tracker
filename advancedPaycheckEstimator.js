@@ -1,12 +1,20 @@
 import {
     createAdvancedWorkweekCard,
-    createAdvancedEarningRow
+    createAdvancedEarningRow,
+    renderAdvancedWorkweekSummary,
+    renderAdvancedPaycheckSummary
 } from "./advancedPaycheckEstimatorModal.js"
 import {
     ADVANCED_EARNING_TYPES,
     EARNING_KIND
 } from "./utils/payrollConstants.js"
 import { calculateAdvancedGrossPay } from "./utils/advancedPaycheckCalculations.js"
+import { estimateAdvancedPaycheck } from "./utils/paycheckEstimate.js"
+import {
+    getPayPeriodsPerYear,
+    buildFederalWithholdingOptions,
+    buildMissouriWithholdingOptions
+} from "./utils/payrollOptions.js"
 
 const collectAdvancedWorkweeks = (modal, incomeSource) => {
     const workweekCards = modal.querySelectorAll(".advancedWorkweek")
@@ -118,18 +126,40 @@ const addEarningRow = (workweekCard, onChange) => {
     onChange()
 }
 
-export const initializeAdvancedWorkweeks = (modal, incomeSource) => {
+export const initializeAdvancedWorkweeks = (modal, incomeSource, paycheckSettings) => {
     const workWeeksContainer = modal.querySelector("#advancedWorkweeksContainer")
     const addWorkweekButton = modal.querySelector("#addAdvancedWorkweekButton")
+    const paycheckDateInput = modal.querySelector("#advancedEstimatorPaycheckDate")
+    const payPeriodsPerYear = getPayPeriodsPerYear(incomeSource.frequency)
+    const federalOptions = buildFederalWithholdingOptions(paycheckSettings.federalWithholdingSettings)
+    const missouriOptions = buildMissouriWithholdingOptions(paycheckSettings.missouriWithholdingSettings)
 
-    const updateGrossEstimate = () => {
+    const updatePaycheckEstimate = () => {
         const grossPayDisplay = modal.querySelector("#advancedEstimatorGrossPay")
         const totalHoursDisplay = modal.querySelector("#advancedEstimatorTotalPaidHours")
         const errorDisplay = modal.querySelector("#advancedEstimatorError")
+        const paycheckSummary = modal.querySelector("#advancedEstimatorPaycheckSummary")
 
         try {
             const workweeks = collectAdvancedWorkweeks(modal, incomeSource)
-            const result = calculateAdvancedGrossPay(workweeks)
+            const workweekCards = modal.querySelectorAll(".advancedWorkweek")
+
+            const result = estimateAdvancedPaycheck(
+                workweeks,
+                paycheckSettings.deductions,
+                {
+                    paycheckDate: paycheckDateInput.value,
+                    payPeriodsPerYear,
+                    federalOptions,
+                    missouriOptions
+                }
+            )
+
+            workweekCards.forEach((card, index) => {
+                const summary = card.querySelector(".advancedWorkweekSummary")
+
+                renderAdvancedWorkweekSummary(summary, result.weeklyResults[index])
+            })
 
             grossPayDisplay.textContent = result.grossPay.toLocaleString(
                 "en-US",
@@ -141,13 +171,23 @@ export const initializeAdvancedWorkweeks = (modal, incomeSource) => {
 
             totalHoursDisplay.textContent = result.totalPaidHours.toFixed(2)
 
+            renderAdvancedPaycheckSummary(paycheckSummary, result)
+
             errorDisplay.hidden = true
             errorDisplay.textContent = ""
         } catch (error) {
+            console.error("Advanced paycheck calculation failed:", error)
             grossPayDisplay.textContent = "—"
             totalHoursDisplay.textContent = "—"
             errorDisplay.textContent = error.message
             errorDisplay.hidden = false
+            paycheckSummary.replaceChildren()
+            paycheckSummary.hidden = true
+
+            modal.querySelectorAll(".advancedWorkweekSummary").forEach(summary => {
+                summary.replaceChildren()
+                summary.hidden = true
+            })
         }
     }
 
@@ -168,16 +208,16 @@ export const initializeAdvancedWorkweeks = (modal, incomeSource) => {
         removeButton.addEventListener("click", () => {
             card.remove()
             refreshWorkweekTitles()
-            updateGrossEstimate()
+            updatePaycheckEstimate()
         })
 
         addEarningButton.addEventListener("click", () => {
-            addEarningRow(card, updateGrossEstimate)
+            addEarningRow(card, updatePaycheckEstimate)
         })
 
         workWeeksContainer.appendChild(card)
 
-        addEarningRow(card, updateGrossEstimate)
+        addEarningRow(card, updatePaycheckEstimate)
 
         refreshWorkweekTitles()
     }
@@ -191,8 +231,9 @@ export const initializeAdvancedWorkweeks = (modal, incomeSource) => {
         addWorkweek()
     }
 
-    workWeeksContainer.addEventListener("input", updateGrossEstimate)
-    workWeeksContainer.addEventListener("change", updateGrossEstimate)
+    workWeeksContainer.addEventListener("input", updatePaycheckEstimate)
+    workWeeksContainer.addEventListener("change", updatePaycheckEstimate)
+    paycheckDateInput.addEventListener("change", updatePaycheckEstimate)
 
-    updateGrossEstimate()
+    updatePaycheckEstimate()
 }

@@ -1404,7 +1404,7 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
     modal.showModal()
 })
 
-incomeSourcesContainer.addEventListener("click", (event) => {
+incomeSourcesContainer.addEventListener("click", async (event) => {
     const button = event.target.closest(".estimateAdvancedPaycheckButton")
 
     if (!button) {
@@ -1416,6 +1416,37 @@ incomeSourcesContainer.addEventListener("click", (event) => {
     if (!incomeSource) {
         console.error("Income source not found")
         return
+    }
+
+    let paycheckSettings
+
+    button.disabled = true
+
+    try {
+        const [
+            deductions,
+            depositRules,
+            federalWithholdingSettings,
+            missouriWithholdingSettings
+        ] = await Promise.all([
+            getIncomeDeductions(incomeSource.id),
+            getIncomeDepositRules(incomeSource.id),
+            getIncomeFederalWithholdingSettings(incomeSource.id),
+            getIncomeMissouriWithholdingSettings(incomeSource.id)
+        ])
+
+        paycheckSettings = {
+            deductions,
+            depositRules,
+            federalWithholdingSettings,
+            missouriWithholdingSettings
+        }
+    } catch (error) {
+        console.error("Failed to load advanced paycheck settings:", error)
+        alert("Unable to load paycheck settings.")
+        return
+    } finally {
+        button.disabled = false
     }
 
     const nextPayday = getNextPayday(incomeSource)
@@ -1431,7 +1462,7 @@ incomeSourcesContainer.addEventListener("click", (event) => {
     }
 
     const modal = renderAdvancedPaycheckEstimatorModal(incomeSource, paycheckDate)
-    initializeAdvancedWorkweeks(modal, incomeSource)
+    initializeAdvancedWorkweeks(modal, incomeSource, paycheckSettings)
     const closeButton = modal.querySelector("#closeAdvancedPaycheckEstimatorButton")
 
     closeButton.addEventListener("click", () => {
