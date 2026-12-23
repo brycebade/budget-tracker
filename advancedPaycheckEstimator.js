@@ -10,7 +10,6 @@ import {
     ADVANCED_EARNING_TYPES,
     EARNING_KIND
 } from "./utils/payrollConstants.js"
-import { calculateAdvancedGrossPay } from "./utils/advancedPaycheckCalculations.js"
 import { estimateAdvancedPaycheck } from "./utils/paycheckEstimate.js"
 import {
     getPayPeriodsPerYear,
