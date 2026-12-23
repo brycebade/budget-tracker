@@ -178,8 +178,6 @@ export const initializeAdvancedWorkweeks = (modal, incomeSource, paycheckSetting
                     result.estimatedFinalNetPay,
                     paycheckSettings.depositRules
                 )
-
-                console.log("Advanced deposit distribution:", allocations)
             } catch (distributionError) {
                 console.warn("Deposit distribution failed:", distributionError.message)
             }
