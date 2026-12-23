@@ -15,6 +15,7 @@ import {
     buildFederalWithholdingOptions,
     buildMissouriWithholdingOptions
 } from "./utils/payrollOptions.js"
+import { calculateDepositDistribution } from "./utils/depositCalculations.js"
 
 const collectAdvancedWorkweeks = (modal, incomeSource) => {
     const workweekCards = modal.querySelectorAll(".advancedWorkweek")
@@ -172,6 +173,16 @@ export const initializeAdvancedWorkweeks = (modal, incomeSource, paycheckSetting
             totalHoursDisplay.textContent = result.totalPaidHours.toFixed(2)
 
             renderAdvancedPaycheckSummary(paycheckSummary, result)
+            try {
+                const allocations = calculateDepositDistribution(
+                    result.estimatedFinalNetPay,
+                    paycheckSettings.depositRules
+                )
+
+                console.log("Advanced deposit distribution:", allocations)
+            } catch (distributionError) {
+                console.warn("Deposit distribution failed:", distributionError.message)
+            }
 
             errorDisplay.hidden = true
             errorDisplay.textContent = ""
