@@ -1439,7 +1439,8 @@ incomeSourcesContainer.addEventListener("click", async (event) => {
             deductions,
             depositRules,
             federalWithholdingSettings,
-            missouriWithholdingSettings
+            missouriWithholdingSettings,
+            accounts
         }
     } catch (error) {
         console.error("Failed to load advanced paycheck settings:", error)

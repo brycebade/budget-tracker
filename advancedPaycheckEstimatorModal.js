@@ -339,6 +339,42 @@ export const renderAdvancedPaycheckSummary = (container, result) => {
     container.querySelector(".paycheckNetPay").textContent = formatCurrency(result.estimatedFinalNetPay)
 }
 
+export const renderAdvancedDepositDistribution = (container, allocations, accounts) => {
+    container.replaceChildren()
+    container.hidden = false
+
+    const heading = document.createElement("h4")
+    heading.className = "font-semibold text-lg"
+    heading.textContent = "Deposit Distribution"
+
+    container.appendChild(heading)
+
+    for (const allocation of allocations) {
+        const account = accounts.find(
+            account => account.id === allocation.accountId
+        )
+
+        const accountName = account?.name ?? "Unknown Account"
+
+        container.appendChild(createPaycheckSummaryRow(accountName, allocation.amount))
+    }
+}
+
+export const renderAdvancedDepositDistributionError = (container, message) => {
+    container.replaceChildren()
+    container.hidden = false
+
+    const heading = document.createElement("h4")
+    heading.className = "font-semibold text-lg"
+    heading.textContent = "Deposit Distribution"
+
+    const errorMessage = document.createElement("p")
+    errorMessage.className = "text-sm text-warning"
+    errorMessage.textContent = message
+
+    container.append(heading, errorMessage)
+}
+
 export const renderAdvancedPaycheckEstimatorModal = (incomeSource, paycheckDate = "") => {
     const existingModal = document.getElementById("advancedPaycheckEstimatorModal")
 
@@ -430,6 +466,12 @@ export const renderAdvancedPaycheckEstimatorModal = (incomeSource, paycheckDate 
                             <div
                                 id="advancedEstimatorPaycheckSummary"
                                 class="border-t border-base-300 pt-4 mt-4 space-y-4"
+                                hidden
+                            ></div>
+
+                            <div
+                                id="advancedEstimatorDepositDistribution"
+                                class="border-t border-base-300 pt-4 mt-4 space-y-3"
                                 hidden
                             ></div>
                         </div>

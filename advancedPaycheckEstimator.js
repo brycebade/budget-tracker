@@ -2,7 +2,9 @@ import {
     createAdvancedWorkweekCard,
     createAdvancedEarningRow,
     renderAdvancedWorkweekSummary,
-    renderAdvancedPaycheckSummary
+    renderAdvancedPaycheckSummary,
+    renderAdvancedDepositDistribution,
+    renderAdvancedDepositDistributionError
 } from "./advancedPaycheckEstimatorModal.js"
 import {
     ADVANCED_EARNING_TYPES,
@@ -140,6 +142,7 @@ export const initializeAdvancedWorkweeks = (modal, incomeSource, paycheckSetting
         const totalHoursDisplay = modal.querySelector("#advancedEstimatorTotalPaidHours")
         const errorDisplay = modal.querySelector("#advancedEstimatorError")
         const paycheckSummary = modal.querySelector("#advancedEstimatorPaycheckSummary")
+        const depositDistribution = modal.querySelector("#advancedEstimatorDepositDistribution")
 
         try {
             const workweeks = collectAdvancedWorkweeks(modal, incomeSource)
@@ -174,24 +177,24 @@ export const initializeAdvancedWorkweeks = (modal, incomeSource, paycheckSetting
 
             renderAdvancedPaycheckSummary(paycheckSummary, result)
             try {
-                const allocations = calculateDepositDistribution(
-                    result.estimatedFinalNetPay,
-                    paycheckSettings.depositRules
-                )
+                const allocations = calculateDepositDistribution(result.estimatedFinalNetPay, paycheckSettings.depositRules)
+
+                renderAdvancedDepositDistribution(depositDistribution, allocations, paycheckSettings.accounts)
             } catch (distributionError) {
-                console.warn("Deposit distribution failed:", distributionError.message)
+                renderAdvancedDepositDistributionError(depositDistribution, distributionError.message)
             }
 
             errorDisplay.hidden = true
             errorDisplay.textContent = ""
         } catch (error) {
-            console.error("Advanced paycheck calculation failed:", error)
             grossPayDisplay.textContent = "—"
             totalHoursDisplay.textContent = "—"
             errorDisplay.textContent = error.message
             errorDisplay.hidden = false
             paycheckSummary.replaceChildren()
             paycheckSummary.hidden = true
+            depositDistribution.replaceChildren()
+            depositDistribution.hidden = true
 
             modal.querySelectorAll(".advancedWorkweekSummary").forEach(summary => {
                 summary.replaceChildren()
