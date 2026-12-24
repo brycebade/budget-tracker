@@ -3,6 +3,12 @@ import express, { request } from "express"
 import pg from "pg"
 import cors from "cors"
 
+import {
+    DEDUCTION_BASIS,
+    ROUNDING_METHOD,
+    ADVANCED_EARNING_TYPES
+} from "./utils/payrollConstants.js"
+
 const { Pool } = pg
 
 const app = express()
@@ -1381,6 +1387,10 @@ const validateIncomeDeductions = (deductions) => {
         "percentage"
     ]
 
+    const validCalculationBases = Object.values(DEDUCTION_BASIS)
+    const validRoundingMethods = Object.values(ROUNDING_METHOD)
+    const validEarningTypes = Object.values(ADVANCED_EARNING_TYPES)
+
     for (const deduction of deductions) {
         if (
             !deduction ||
@@ -1415,6 +1425,34 @@ const validateIncomeDeductions = (deductions) => {
             value > 100
         ) {
             return "Deduction percentage cannot exceed 100%"
+        }
+
+        const calculationBasis = deduction.calculation_basis ?? DEDUCTION_BASIS.GROSS_PAY
+        const roundingMethod = deduction.rounding_method ?? ROUNDING_METHOD.NEAREST
+        const excludedEarningTypes = deduction.excluded_earning_types ?? []
+
+        if (!validCalculationBases.includes(calculationBasis)) {
+            return "Invalid deduction calculation basis"
+        }
+
+        if (!validRoundingMethods.includes(roundingMethod)) {
+            return "Invalid deduction rounding method"
+        }
+
+        if (
+            !Array.isArray(excludedEarningTypes) ||
+            excludedEarningTypes.some(
+                type => !validEarningTypes.includes(type)
+            )
+        ) {
+            return "Invalid excluded earning types"
+        }
+
+        if (
+            excludedEarningTypes.length > 0 &&
+            calculationBasis !== DEDUCTION_BASIS.ELIGIBLE_EARNINGS
+        ) {
+            return "Earnings exclusions require an eligible earnings calculation basis"
         }
 
         const validTaxTypes = [

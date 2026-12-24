@@ -70,7 +70,7 @@ export const ADVANCED_EARNING_TYPES = Object.freeze({
         label: "Personal Leave",
         kind: EARNING_KIND.PAID_LEAVE
     },
-    On_call: {
+    on_call: {
         label: "On-Call Compensation",
         kind: EARNING_KIND.FIXED,
         includeInRegularRate: true
