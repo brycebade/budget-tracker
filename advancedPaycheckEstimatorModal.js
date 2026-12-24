@@ -13,6 +13,15 @@ const earningColors = Object.freeze({
     personal: "#64748b"
 })
 
+const depositColors = Object.freeze([
+    "#3b82f6",
+    "#8b5cf6",
+    "#14b8a6",
+    "#f59e0b",
+    "#ec4899",
+    "#6366f1"
+])
+
 const formatCurrency = (amount) => {
     return amount.toLocaleString("en-US", {
         style: "currency",
@@ -349,15 +358,63 @@ export const renderAdvancedDepositDistribution = (container, allocations, accoun
 
     container.appendChild(heading)
 
-    for (const allocation of allocations) {
+    const totalDistributed = allocations.reduce(
+        (total, allocation) => total + allocation.amount,
+        0
+    )
+
+    const distributionBar = document.createElement("div")
+    distributionBar.className = "flex h-3.5 w-full overflow-hidden round-full bg-base-300"
+
+    container.appendChild(distributionBar)
+
+    for (const [index, allocation] of allocations.entries()) {
         const account = accounts.find(
             account => account.id === allocation.accountId
         )
 
+        const color = depositColors[index % depositColors.length]
+
+        const percentage = totalDistributed > 0
+            ? allocation.amount / totalDistributed * 100
+            : 0
+
+        const segment = document.createElement("div")
+        segment.style.width = `${percentage}%`
+        segment.style.backgroundColor = color
+
+        distributionBar.appendChild(segment)
+
         const accountName = account?.name ?? "Unknown Account"
 
-        container.appendChild(createPaycheckSummaryRow(accountName, allocation.amount))
+        const row = createPaycheckSummaryRow(accountName, allocation.amount)
+
+        const description = row.firstElementChild
+        description.className = "flex items-center gap-2"
+
+        const indicator = document.createElement("span")
+        indicator.className = "w-3 h-3 rounded-sm shrink-0"
+        indicator.style.backgroundColor = color
+
+        description.prepend(indicator)
+
+        const percentageLabel = document.createElement("span")
+        percentageLabel.className = "text-xs text-base-content/60"
+        percentageLabel.textContent = `${percentage.toFixed(1)}%`
+
+        description.appendChild(percentageLabel)
+        container.appendChild(row)
     }
+
+    const totalRow = createPaycheckSummaryRow("Total Distributed", totalDistributed)
+    totalRow.classList.add(
+        "border-t",
+        "border-base-300",
+        "pt-3",
+        "font-semibold"
+    )
+
+    container.appendChild(totalRow)
 }
 
 export const renderAdvancedDepositDistributionError = (container, message) => {
